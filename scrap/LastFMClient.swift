@@ -445,28 +445,27 @@ final class LastFMClient: ObservableObject {
 
     nonisolated static let defaultPreservedArtistNames = "Earth, Wind & Fire"
 
-    nonisolated static func primaryArtist(in artist: String, preservedArtistNames: String = defaultPreservedArtistNames) -> String {
-        let protectedNames = preservedArtistNames.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .sorted { $0.count > $1.count }
-        let protectedRange = protectedNames.compactMap { name -> Range<String.Index>? in
-            guard let range = artist.range(of: name, options: [.anchored, .caseInsensitive]) else { return nil }
+    nonisolated static func primaryArtist(in artist: String, preservedArtistNames: String = defaultPreservedArtistNames,
+                                          sharedNames: [String] = PreservedArtistList.names) -> String {
+        var protectedRange: Range<String.Index>?
+        for name in PreservedArtistList.customNames(preservedArtistNames) + sharedNames {
+            guard let range = artist.range(of: name, options: [.anchored, .caseInsensitive]) else { continue }
             let remainder = artist[range.upperBound...]
-            guard remainder.isEmpty || remainder.hasPrefix(" & ") || remainder.hasPrefix(", ") else { return nil }
-            return range
-        }.first
+            guard remainder.isEmpty || remainder.hasPrefix(" & ") || remainder.hasPrefix(", ") else { continue }
+            if protectedRange.map({ range.upperBound > $0.upperBound }) ?? true { protectedRange = range }
+        }
         if let protectedRange { return String(artist[protectedRange]) }
         let separators = [artist.range(of: ", "), artist.range(of: " & ")].compactMap { $0 }
         guard let separator = separators.min(by: { $0.lowerBound < $1.lowerBound }) else { return artist }
         return String(artist[..<separator.lowerBound])
     }
 
-    nonisolated static func creditedArtists(in artist: String, preservedArtistNames: String = defaultPreservedArtistNames) -> [String] {
+    nonisolated static func creditedArtists(in artist: String, preservedArtistNames: String = defaultPreservedArtistNames,
+                                            sharedNames: [String] = PreservedArtistList.names) -> [String] {
         var names: [String] = []
         var remaining = artist
         while !remaining.isEmpty {
-            let first = primaryArtist(in: remaining, preservedArtistNames: preservedArtistNames)
+            let first = primaryArtist(in: remaining, preservedArtistNames: preservedArtistNames, sharedNames: sharedNames)
             remaining = String(remaining.dropFirst(first.count))
             if let separator = [" & ", ", "].first(where: remaining.hasPrefix) {
                 remaining = String(remaining.dropFirst(separator.count))

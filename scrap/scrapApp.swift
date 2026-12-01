@@ -43,6 +43,12 @@ final class AppModel: ObservableObject {
         }
         PreferencesController.shared.discord = discord
         listener.start()
+        Task.detached(priority: .utility) {
+            while !Task.isCancelled {
+                await PreservedArtistList.refreshIfNeeded()
+                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+            }
+        }
         Task { await client.checkConnection(); await client.retryPending(); await client.refreshFriends() }
         Task { [notifier] in
             await Notifier.requestAuthorization()

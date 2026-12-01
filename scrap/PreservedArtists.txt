@@ -1,0 +1,526 @@
+# scrap preserved artist names
+#
+# Established bands, duos and groups whose names contain "&" or ", ".
+# scrap keeps these names whole instead of splitting them into separate
+# artists, e.g. "Earth, Wind & Fire" stays one artist, while a one-off
+# credit like "Drake, Future & Molly Santana" is still split.
+#
+# One name per line, matched case-insensitively from the start of the
+# artist credit. Lines starting with # are ignored. scrap downloads this
+# file from GitHub about once a week and keeps a copy for offline use.
+# Only add acts that release music under the combined name, not one-off
+# collaborations between solo artists.
+
+# Comma names
+Tyler, The Creator
+Earth, Wind & Fire
+Crosby, Stills & Nash
+Crosby, Stills, Nash & Young
+Emerson, Lake & Palmer
+Emerson, Lake & Powell
+Anderson, Bruford, Wakeman, Howe
+Blood, Sweat & Tears
+Peter, Paul and Mary
+Dave Dee, Dozy, Beaky, Mick & Tich
+Ray, Goodman & Brown
+Beck, Bogert & Appice
+Lambert, Hendricks & Ross
+The Good, the Bad & the Queen
+Black Country, New Road
+Dream On, Dreamer
+Now, Now
+Oh, Sleeper
+I, the Mighty
+Captain, We're Sinking
+
+# Rock, pop & new wave
+Simon & Garfunkel
+Hall & Oates
+Daryl Hall & John Oates
+The Mamas & The Papas
+Echo & The Bunnymen
+Mumford & Sons
+Belle & Sebastian
+Iron & Wine
+She & Him
+Of Mice & Men
+Love & Rockets
+Hootie & The Blowfish
+Huey Lewis & The News
+Bruce Hornsby & The Range
+Joan Jett & The Blackhearts
+Tom Petty & The Heartbreakers
+Bruce Springsteen & The E Street Band
+Bob Seger & The Silver Bullet Band
+Neil Young & Crazy Horse
+Neil Young & Promise of the Real
+Bob Dylan & The Band
+Paul McCartney & Wings
+Derek & The Dominos
+Delaney & Bonnie
+Delaney & Bonnie & Friends
+Joe Cocker & The Grease Band
+John Mayall & The Bluesbreakers
+Eric Burdon & The Animals
+Eric Burdon & War
+Cliff Richard & The Shadows
+Johnny Kidd & The Pirates
+Gerry & The Pacemakers
+Freddie & The Dreamers
+Billy J. Kramer & The Dakotas
+Wayne Fontana & The Mindbenders
+Peter & Gordon
+Chad & Jeremy
+David & Jonathan
+Jan & Dean
+Paul Revere & The Raiders
+Tommy James & The Shondells
+Gary Puckett & The Union Gap
+Mitch Ryder & The Detroit Wheels
+Sam the Sham & The Pharaohs
+? & The Mysterians
+Question Mark & The Mysterians
+Spanky & Our Gang
+Country Joe & The Fish
+Big Brother & The Holding Company
+Captain Beefheart & His Magic Band
+Frank Zappa & The Mothers of Invention
+Frank Zappa & The Mothers
+Commander Cody & His Lost Planet Airmen
+Dr. Hook & The Medicine Show
+Steve Harley & Cockney Rebel
+Eddie & The Hot Rods
+Iggy & The Stooges
+Richard Hell & The Voidoids
+Johnny Thunders & The Heartbreakers
+Jonathan Richman & The Modern Lovers
+Elvis Costello & The Attractions
+Graham Parker & The Rumour
+Ian Dury & The Blockheads
+Joe Strummer & The Mescaleros
+Adam & The Ants
+Katrina & The Waves
+Martha & The Muffins
+Kid Creole & The Coconuts
+Lloyd Cole & The Commotions
+Nick Cave & The Bad Seeds
+Crime & the City Solution
+Sad Lovers & Giants
+Edie Brickell & New Bohemians
+John Cafferty & The Beaver Brown Band
+Southside Johnny & The Asbury Jukes
+Little Steven & The Disciples of Soul
+Jason & The Scorchers
+Mike & The Mechanics
+Godley & Creme
+Gallagher & Lyle
+Jon & Vangelis
+Sutherland Brothers & Quiver
+Seals & Crofts
+Loggins & Messina
+Brewer & Shipley
+England Dan & John Ford Coley
+Batdorf & Rodney
+Cecilio & Kapono
+Zager & Evans
+Crosby & Nash
+Sonny & Cher
+Captain & Tennille
+Steve & Eydie
+Les Paul & Mary Ford
+Ferrante & Teicher
+Santo & Johnny
+Paul & Paula
+Dick & Dee Dee
+Dale & Grace
+Nino Tempo & April Stevens
+Ian & Sylvia
+Richard & Mimi Fariña
+Richard & Linda Thompson
+Kate & Anna McGarrigle
+Robson & Jerome
+Chas & Dave
+Peters & Lee
+Pepsi & Shirlie
+Mel & Kim
+Hue & Cry
+Ant & Dec
+PJ & Duncan
+Sam & Mark
+Bars & Melody
+Foster & Allen
+Clancy Brothers & Tommy Makem
+Dean & Britta
+Hope Sandoval & The Warm Inventions
+Conor Oberst & The Mystic Valley Band
+Ryan Adams & The Cardinals
+Stephen Malkmus & The Jicks
+Ted Leo & The Pharmacists
+Kevin Devine & The Goddamn Band
+Frank Turner & The Sleeping Souls
+Josh Ritter & The Royal City Band
+Langhorne Slim & The Law
+Johnny Flynn & The Sussex Wit
+Noah & The Whale
+Matthew & The Atlas
+Sons & Daughters
+The Naked & Famous
+The Velvet Underground & Nico
+The World Is a Beautiful Place & I Am No Longer Afraid to Die
+Prince Daddy & The Hyena
+King Gizzard & The Lizard Wizard
+Uncle Acid & The Deadbeats
+Edward Sharpe & The Magnetic Zeros
+Grace Potter & The Nocturnals
+Fitz & The Tantrums
+Royal & The Serpent
+Hunters & Collectors
+Paul Kelly & The Coloured Girls
+Paul Kelly & The Messengers
+Angus & Julia Stone
+Boy & Bear
+Brother & Bones
+Barney Bentall & The Legendary Hearts
+Tom Cochrane & Red Rider
+Hearts & Colors
+Matt & Kim
+Aly & AJ
+Megan & Liz
+Lennon & Maisy
+Jack & Jack
+Max & Harvey
+Lily & Madeleine
+Rhett & Link
+Zeal & Ardor
+Hercules & Love Affair
+Dead & Company
+Phil Lesh & Friends
+Bob Weir & Wolf Bros
+
+# Soul, R&B, funk & disco
+Kool & The Gang
+Sly & The Family Stone
+KC & The Sunshine Band
+Gladys Knight & The Pips
+Smokey Robinson & The Miracles
+Diana Ross & The Supremes
+Martha Reeves & The Vandellas
+Martha & The Vandellas
+Harold Melvin & The Blue Notes
+Booker T. & The M.G.'s
+Junior Walker & The All Stars
+Jr. Walker & The All Stars
+Archie Bell & The Drells
+Frankie Valli & The Four Seasons
+Little Anthony & The Imperials
+Hank Ballard & The Midnighters
+Frankie Lymon & The Teenagers
+James Brown & The Famous Flames
+Dion & The Belmonts
+Danny & The Juniors
+Johnny & The Hurricanes
+Jay & The Americans
+Joey Dee & The Starliters
+Ruby & The Romantics
+Rosie & The Originals
+Maurice Williams & The Zodiacs
+Bill Haley & His Comets
+Buddy Holly & The Crickets
+Ike & Tina Turner
+Sam & Dave
+Peaches & Herb
+Ashford & Simpson
+Mickey & Sylvia
+Inez & Charlie Foxx
+Shirley & Lee
+Don & Dewey
+Marvin & Johnny
+Robert & Johnny
+Mel & Tim
+Bob & Earl
+Womack & Womack
+Yarbrough & Peoples
+René & Angela
+Rene & Angela
+McFadden & Whitehead
+Shirley & Company
+Van McCoy & The Soul City Symphony
+Rufus & Chaka Khan
+Zapp & Roger
+Rick James & The Stone City Band
+Prince & The Revolution
+Prince & The New Power Generation
+Wendy & Lisa
+Lisa Lisa & Cult Jam
+George Clinton & Parliament Funkadelic
+George Clinton & The P-Funk All Stars
+K-Ci & JoJo
+Charles & Eddie
+BeBe & CeCe Winans
+Brick & Lace
+Ayo & Teo
+Coco & Breezy
+Sharon Jones & The Dap-Kings
+Lee Fields & The Expressions
+Charles Bradley & His Extraordinaires
+Naomi Shelton & The Gospel Queens
+Saun & Starr
+Durand Jones & The Indications
+Black Joe Lewis & The Honeybears
+Nathaniel Rateliff & The Night Sweats
+St. Paul & The Broken Bones
+Anderson .Paak & The Free Nationals
+Trombone Shorty & Orleans Avenue
+Domi & JD Beck
+Chris Dave & The Drumhedz
+
+# Hip-hop
+Eric B. & Rakim
+DJ Jazzy Jeff & The Fresh Prince
+Rob Base & DJ E-Z Rock
+Pete Rock & C.L. Smooth
+Nice & Smooth
+Showbiz & A.G.
+Grandmaster Flash & The Furious Five
+Afrika Bambaataa & The Soulsonic Force
+Heavy D & The Boyz
+Doug E. Fresh & The Get Fresh Crew
+Kwamé & A New Beginning
+8Ball & MJG
+Lil Jon & The East Side Boyz
+Eyedea & Abilities
+Blu & Exile
+Krept & Konan
+Young T & Bugsey
+Skengdo & AM
+Bigflo & Oli
+Ison & Fille
+
+# Electronic & dance
+Above & Beyond
+Chase & Status
+Camo & Krooked
+Ed Rush & Optical
+Calyx & TeeBee
+Fred V & Grafix
+Ekko & Sidetrack
+Matrix & Futurebound
+Drumsound & Bassline Smith
+Roni Size & Reprazent
+Gabriel & Dresden
+Aly & Fila
+Super8 & Tab
+Myon & Shane 54
+Blank & Jones
+Svenson & Gielen
+Dimitri Vegas & Like Mike
+Sunnery James & Ryan Marciano
+Lucas & Steve
+Matisse & Sadko
+Merk & Kremont
+Mr. Belt & Wezol
+Tom & Jame
+Spencer & Hill
+Jewelz & Sparks
+D-Block & S-te-Fan
+Charly Lownoise & Mental Theo
+Kruder & Dorfmeister
+Rhythm & Sound
+Milk & Sugar
+Kraak & Smaak
+Lexy & K-Paul
+Polo & Pan
+Eli & Fur
+Walker & Royce
+Damian Lazarus & The Ancient Moons
+Takagi & Ketra
+
+# Country, folk & bluegrass
+Brooks & Dunn
+Big & Rich
+Maddie & Tae
+Love & Theft
+Baillie & The Boys
+Foster & Lloyd
+McBride & The Ride
+Shovels & Rope
+Kacy & Clayton
+Flatt & Scruggs
+Lester Flatt & Earl Scruggs
+Jim & Jesse
+Johnnie & Jack
+Reno & Smiley
+Don Reno & Red Smiley
+Dailey & Vincent
+Sonny Terry & Brownie McGhee
+Bill Monroe & His Blue Grass Boys
+Ralph Stanley & The Clinch Mountain Boys
+Alison Krauss & Union Station
+Ricky Skaggs & Kentucky Thunder
+Rhonda Vincent & The Rage
+Doyle Lawson & Quicksilver
+Molly Tuttle & Golden Highway
+Bob Wills & His Texas Playboys
+Hank Williams & His Drifting Cowboys
+Ernest Tubb & His Texas Troubadours
+Buck Owens & His Buckaroos
+Merle Haggard & The Strangers
+Ray Price & The Cherokee Cowboys
+Kenny Rogers & The First Edition
+Larry Gatlin & The Gatlin Brothers
+Marty Stuart & His Fabulous Superlatives
+Lyle Lovett & His Large Band
+Willie Nelson & Family
+Steve Earle & The Dukes
+Tyler Childers & The Food Stamps
+Shane Smith & The Saints
+Jason Boland & The Stragglers
+Cody Canada & The Departed
+Bill & Gloria Gaither
+Stevie Ray Vaughan & Double Trouble
+
+# Jazz, big band & easy listening
+Art Blakey & The Jazz Messengers
+Herb Alpert & The Tijuana Brass
+Sergio Mendes & Brasil '66
+Louis Armstrong & His Hot Five
+Louis Armstrong & His Hot Seven
+Louis Armstrong & His All-Stars
+Duke Ellington & His Orchestra
+Count Basie & His Orchestra
+Glenn Miller & His Orchestra
+Benny Goodman & His Orchestra
+Tommy Dorsey & His Orchestra
+Jimmy Dorsey & His Orchestra
+Artie Shaw & His Orchestra
+Cab Calloway & His Orchestra
+Lionel Hampton & His Orchestra
+Harry James & His Orchestra
+Woody Herman & His Orchestra
+Stan Kenton & His Orchestra
+Chick Webb & His Orchestra
+Jimmie Lunceford & His Orchestra
+Les Brown & His Band of Renown
+Xavier Cugat & His Orchestra
+Lawrence Welk & His Orchestra
+Max Raabe & Palast Orchester
+Jackie & Roy
+Tuck & Patti
+
+# Reggae & dancehall
+Bob Marley & The Wailers
+Toots & The Maytals
+Ziggy Marley & The Melody Makers
+Desmond Dekker & The Aces
+Byron Lee & The Dragonaires
+Sly & Robbie
+Chaka Demus & Pliers
+Bob & Marcia
+Althea & Donna
+Keith & Tex
+Tanto Metro & Devonte
+
+# Gospel & Christian
+for KING & COUNTRY
+Shane & Shane
+All Sons & Daughters
+Love & The Outcome
+Kirk Franklin & The Family
+Hezekiah Walker & The Love Fellowship Crusade Choir
+Donald Lawrence & The Tri-City Singers
+Ricky Dillard & New G
+Anthony Brown & group therAPy
+Tye Tribbett & G.A.
+Israel & New Breed
+Walter Hawkins & The Love Center Choir
+Fred Hammond & Radical for Christ
+John P. Kee & The New Life Community Choir
+Ernie Haase & Signature Sound
+Karen Peck & New River
+
+# Latin
+Wisin & Yandel
+Zion & Lennox
+Alexis & Fido
+Jowell & Randy
+Héctor & Tito
+Chino & Nacho
+Ángel & Khriz
+R.K.M & Ken-Y
+Magnate & Valentino
+Baby Rasta & Gringo
+Lito & Polaco
+Yaga & Mackie
+J King & Maximan
+Ñejo & Dálmata
+Jesse & Joy
+Monchy & Alexandra
+Carlos & Alejandra
+Andy & Lucas
+Tito & Tarantula
+
+# Brazil (sertanejo & more)
+Jorge & Mateus
+Henrique & Juliano
+Zé Neto & Cristiano
+Maiara & Maraisa
+Matheus & Kauan
+Chitãozinho & Xororó
+Zezé Di Camargo & Luciano
+Bruno & Marrone
+Victor & Leo
+Fernando & Sorocaba
+João Neto & Frederico
+César Menotti & Fabiano
+Hugo & Guilherme
+Israel & Rodolffo
+Diego & Victor Hugo
+Simone & Simaria
+Guilherme & Benuto
+Edson & Hudson
+Gian & Giovani
+Leandro & Leonardo
+João Paulo & Daniel
+Rick & Renner
+Jads & Jadson
+Munhoz & Mariano
+Marcos & Belutti
+Cleber & Cauan
+Henrique & Diego
+Thaeme & Thiago
+Day & Lara
+Hugo & Tiago
+George Henrique & Rodrigo
+Clayton & Romário
+Pedro Paulo & Alex
+Humberto & Ronaldo
+Matogrosso & Mathias
+Milionário & José Rico
+Tonico & Tinoco
+Tião Carreiro & Pardinho
+Gino & Geno
+Rionegro & Solimões
+João Bosco & Vinícius
+Sandy & Junior
+Sá & Guarabyra
+
+# Europe & elsewhere
+Al Bano & Romina Power
+Paola & Chiara
+Benji & Fede
+Smith & Thell
+Nico & Vinz
+Marcus & Martinus
+Erik & Kriss
+Nick & Simon
+Chage & Aska
+Amadou & Mariam
+Fela Kuti & Africa 70
+Fela Kuti & Egypt 80
+
+# Comedy
+Cheech & Chong
+Flanders & Swann
+Nichols & May
+Bob & Ray
+Bob & Doug McKenzie
