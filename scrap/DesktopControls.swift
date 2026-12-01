@@ -33,7 +33,11 @@ final class DesktopControls: NSObject, NSPopoverDelegate {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         popover.delegate = self
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: ContentView(listener: model.listener, engine: model.engine, client: model.client, updateChecker: model.updateChecker, isMenuBar: true))
+        let content = NSHostingController(rootView: ContentView(listener: model.listener, engine: model.engine, client: model.client, updateChecker: model.updateChecker, isMenuBar: true))
+        content.sizingOptions = []
+        content.preferredContentSize = Self.popoverSize
+        popover.contentViewController = content
+        popover.contentSize = Self.popoverSize
     }
 
     @objc private func clicked() {
@@ -78,6 +82,10 @@ final class DesktopControls: NSObject, NSPopoverDelegate {
             discordItem.target = self
             discordItem.state = UserDefaults.standard.bool(forKey: DiscordKey.enabled) ? .on : .off
             menu.addItem(discordItem)
+            let safariItem = NSMenuItem(title: "Safari Scrobbling", action: #selector(toggleSafariScrobbling), keyEquivalent: "")
+            safariItem.target = self
+            safariItem.state = BrowserPlaybackStore.isEnabled() ? .on : .off
+            menu.addItem(safariItem)
             let settingsItem = add("Settings…", action: #selector(openSettings), to: menu)
             if #available(macOS 27.0, *) { settingsItem.preferredImageVisibility = .hidden }
             add("Quit scrap", action: #selector(quit), to: menu)
@@ -91,7 +99,20 @@ final class DesktopControls: NSObject, NSPopoverDelegate {
         }
     }
 
+    private static let popoverSize = NSSize(width: 680, height: 350)
+
+    private func keepPopoverOnScreen() {
+        guard let window = popover.contentViewController?.view.window,
+              let screen = item.button?.window?.screen ?? window.screen else { return }
+        let visible = screen.visibleFrame.insetBy(dx: 6, dy: 0)
+        var frame = window.frame
+        if frame.maxX > visible.maxX { frame.origin.x -= frame.maxX - visible.maxX }
+        if frame.minX < visible.minX { frame.origin.x = visible.minX }
+        if frame != window.frame { window.setFrame(frame, display: true) }
+    }
+
     func popoverDidShow(_ notification: Notification) {
+        keepPopoverOnScreen()
         outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
             self?.popover.performClose(nil)
         }
@@ -218,6 +239,10 @@ final class DesktopControls: NSObject, NSPopoverDelegate {
     @objc private func toggleDiscord() {
         UserDefaults.standard.set(!UserDefaults.standard.bool(forKey: DiscordKey.enabled), forKey: DiscordKey.enabled)
     }
+    @objc private func toggleSafariScrobbling() {
+        SafariExtension.setScrobblingEnabled(!BrowserPlaybackStore.isEnabled())
+        model.listener.refresh()
+    }
     @objc private func openSettings() {
         PreferencesController.shared.show(client: model.client, updateChecker: model.updateChecker)
     }
@@ -225,7 +250,7 @@ final class DesktopControls: NSObject, NSPopoverDelegate {
 }
 
 private enum PreferencesTab: Int {
-    case general, accounts, services, discord, updates
+    case general, accounts, services, safari, discord, updates
 }
 
 @MainActor
@@ -235,6 +260,13 @@ final class PreferencesController: NSObject, ObservableObject, NSToolbarDelegate
     var discord: DiscordPresence?
     private var window: NSWindow?
     private let tabsIdentifier = NSToolbarItem.Identifier("preferences-tabs")
+    private weak var tabsControl: NSSegmentedControl?
+
+    func showSafariScrobbling(client: LastFMClient, updateChecker: UpdateChecker) {
+        selectedTab = .safari
+        tabsControl?.selectedSegment = PreferencesTab.safari.rawValue
+        show(client: client, updateChecker: updateChecker)
+    }
 
     func show(client: LastFMClient, updateChecker: UpdateChecker) {
         if window == nil {
@@ -265,9 +297,10 @@ final class PreferencesController: NSObject, ObservableObject, NSToolbarDelegate
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         guard identifier == tabsIdentifier else { return nil }
-        let control = NSSegmentedControl(labels: ["General", "last.fm Accounts", "Services", "Discord", "Updates"], trackingMode: .selectOne, target: self, action: #selector(selectTab(_:)))
+        let control = NSSegmentedControl(labels: ["General", "last.fm Accounts", "Services", "Safari Scrobbling", "Discord", "Updates"], trackingMode: .selectOne, target: self, action: #selector(selectTab(_:)))
         control.selectedSegment = selectedTab.rawValue
         control.sizeToFit()
+        tabsControl = control
         let item = NSToolbarItem(itemIdentifier: identifier)
         item.view = control
         item.label = "Preferences sections"
@@ -319,6 +352,7 @@ private struct PreferencesView: View {
             case .general: generalTab
             case .accounts: accountsTab
             case .services: servicesTab
+            case .safari: SafariScrobblingSettingsView()
             case .discord:
                 if let discord { DiscordSettingsView(presence: discord) }
             case .updates: updatesTab

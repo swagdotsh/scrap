@@ -34,6 +34,13 @@ final class ArtistPortraitStore {
         return image
     }
 
+    func portrait(forCredited name: String) async -> NSImage? {
+        let preserved = UserDefaults.standard.string(forKey: "preservedArtistNames") ?? LastFMClient.defaultPreservedArtistNames
+        let credited = LastFMClient.creditedArtists(in: name, preservedArtistNames: preserved)
+        if credited.count > 1, let first = await portrait(for: credited[0]) { return first }
+        return await portrait(for: name)
+    }
+
     private func load(name: String, key: String) async -> NSImage? {
         switch await disk.read(key) {
         case .image(let data, let expires):
@@ -270,7 +277,7 @@ struct ArtistPortrait: View {
         .accessibilityLabel("Portrait of \(name)")
         .task(id: name) {
             image = nil
-            let result = await ArtistPortraitStore.shared.portrait(for: name)
+            let result = await ArtistPortraitStore.shared.portrait(forCredited: name)
             guard !Task.isCancelled else { return }
             image = result
         }

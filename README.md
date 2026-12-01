@@ -33,6 +33,7 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 ### Scrobbling
 
 - Scrobble songs playing in Apple Music or Spotify to last.fm
+- Scrobble SoundCloud, YouTube Music, YouTube, Spotify and Apple Music on the web in Safari with scrap's Safari extension, and turn it on or off from the Safari toolbar or the menu bar
 - Update your last.fm now-playing status
 - Queue unsuccessful scrobbles for retry
 
@@ -40,6 +41,8 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 
 - See how many times you've scrobbled an artist or track
 - Artist biographies, tags & similar artists
+- Collaborations (like "Drake, Future & Molly Santana") get a switcher in the About section: **All artists** shows the combined credit, and each artist's tab shows their own bio, play count, top albums & tracks, tags and similar artists. When last.fm has no bio for the combined credit, scrap opens on the first artist's tab
+- Collaborations use the first artist's photo everywhere in scrap, falling back to the combined credit's photo. Splitting follows the same rules and preserved names (like "Earth, Wind & Fire") as **Use primary artist**
 - Artist top albums & tracks
 - Album artwork and links to last.fm
 - Weekly (Saturday to Friday), monthly and yearly reports: scrobbles vs the previous period, top artist, album and track, top tags, a listening clock showing the hours you listen most, and new artists, albums and tracks you discovered
@@ -69,8 +72,8 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 
 ### Desktop controls
 
-- Menu bar access, with a filled icon while you're scrobbling and an outlined icon otherwise
-- Right-click the menu bar icon to turn Discord Rich Presence on or off, or open Settings
+- Menu bar access, with a filled icon while you're scrobbling and an outlined icon otherwise; the menu bar window stays fully on screen wherever the icon sits
+- Right-click the menu bar icon to turn Discord Rich Presence or Safari scrobbling on or off, or open Settings
 - Optional Dock icon
 - Open on logon, with scrobbling initialized even when no window opens
 - System, Light, or Dark appearance and adjustable menu bar background opacity in Settings → General
@@ -98,6 +101,8 @@ That's it. Keep scrap running while you listen.
 To scrobble Spotify, enable it in **Preferences → Services**. Spotify is off by default so it does not duplicate an existing Spotify–last.fm connection.
 
 To scrobble [untitled], enable it in **Preferences → Services** and allow scrap in **System Settings > Privacy & Security > Accessibility** when prompted. scrap uses the [untitled] project name as the last.fm album name. [untitled] is off by default.
+
+To scrobble music in Safari, open Safari → Settings → Extensions, turn on **scrap**, and allow it on soundcloud.com, music.youtube.com, youtube.com, open.spotify.com and music.apple.com. Choose sites in **Settings → Safari Scrobbling**. Spotify is off by default because Spotify's own last.fm connection already scrobbles its web player. Turn Safari scrobbling off or on from scrap's button in the Safari toolbar, or right-click the menu bar icon → **Safari Scrobbling**. The current build isn't signed, so first choose **Safari → Settings → Advanced → Show features for web developers**, then turn on **Settings → Developer → Allow unsigned extensions**. Safari turns that setting off each time it quits. YouTube scrobbles auto-generated songs and videos from Official Artist Channels as they are, and other videos only when the title reads "Artist - Title" (turn on **Scrobble any video anyway** to scrobble every video); on SoundCloud, scrap takes the artist from titles written as "Artist - Title" and otherwise uses the uploader's name.
 
 To show your listening activity on Discord, turn it on in **Preferences → Discord** (or right-click the menu bar icon → **Discord Rich Presence**) and keep the Discord desktop app open. Buttons only appear to other people, not on your own profile.
 
@@ -127,13 +132,15 @@ LASTFM_SHARED_SECRET=your_shared_secret
 DISCORD_APPLICATION_ID=your_discord_application_id
 DISCORD_APPLICATION_ID_SPOTIFY=your_spotify_discord_application_id
 DISCORD_APPLICATION_ID_UNTITLED=your_untitled_discord_application_id
+DISCORD_APPLICATION_ID_SOUNDCLOUD=your_soundcloud_discord_application_id
+DISCORD_APPLICATION_ID_YOUTUBE_MUSIC=your_youtube_music_discord_application_id
 SPOTIFY_CLIENT_ID=your_spotify_client_id
 SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
 ```
 
    `DISCORD_APPLICATION_ID` is only needed for Discord Rich Presence. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications) and copy its **Application ID**. The application's name is shown on Discord as the "Listening to …" heading of your activity, so name it what you want people to see (for example "Apple Music"). Without it, scrap works normally and the Discord tab says it isn't set up.
 
-   `DISCORD_APPLICATION_ID_SPOTIFY` and `DISCORD_APPLICATION_ID_UNTITLED` are optional. Set them to separate Discord applications (for example named "Spotify" and "[untitled]") so your activity says what you're actually listening on. Music from a service without its own ID uses `DISCORD_APPLICATION_ID`.
+   `DISCORD_APPLICATION_ID_SPOTIFY`, `DISCORD_APPLICATION_ID_UNTITLED`, `DISCORD_APPLICATION_ID_SOUNDCLOUD` and `DISCORD_APPLICATION_ID_YOUTUBE_MUSIC` are optional. YouTube uses the YouTube Music ID, Spotify on the web uses the Spotify ID and Apple Music on the web uses `DISCORD_APPLICATION_ID`. Set them to separate Discord applications (for example named "Spotify" and "[untitled]") so your activity says what you're actually listening on. Music from a service without its own ID uses `DISCORD_APPLICATION_ID`.
 
    `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` are only needed for artist images. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) with the **Web API** enabled and copy its **Client ID** and **Client secret**. Images are saved on your Mac for up to 24 hours. Without them, artists show a placeholder.
 

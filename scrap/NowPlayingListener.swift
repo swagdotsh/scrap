@@ -6,20 +6,35 @@ enum PlaybackService: String, CaseIterable {
     case appleMusic
     case spotify
     case untitled
+    case soundCloud
+    case youTubeMusic
+    case youTube
+    case spotifyWeb
+    case appleMusicWeb
 
     var bundleID: String {
         switch self {
         case .appleMusic: "com.apple.Music"
         case .spotify: "com.spotify.client"
         case .untitled: "com.untitledinbrackets.untitled-macos"
+        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb: "com.apple.Safari"
         }
     }
+
+    static let browserServices: [PlaybackService] = [.soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb]
+
+    var isBrowser: Bool { Self.browserServices.contains(self) }
 
     var name: String {
         switch self {
         case .appleMusic: "Apple Music"
         case .spotify: "Spotify"
         case .untitled: "[untitled]"
+        case .soundCloud: "SoundCloud"
+        case .youTubeMusic: "YouTube Music"
+        case .youTube: "YouTube"
+        case .spotifyWeb: "Spotify (web)"
+        case .appleMusicWeb: "Apple Music (web)"
         }
     }
 
@@ -28,6 +43,11 @@ enum PlaybackService: String, CaseIterable {
         case .appleMusic: UserDefaults.standard.object(forKey: "scrobbleAppleMusic") as? Bool ?? true
         case .spotify: UserDefaults.standard.bool(forKey: "scrobbleSpotify")
         case .untitled: UserDefaults.standard.bool(forKey: "scrobbleUntitled")
+        case .soundCloud: UserDefaults.standard.object(forKey: "scrobbleSoundCloud") as? Bool ?? true
+        case .youTubeMusic: UserDefaults.standard.object(forKey: "scrobbleYouTubeMusic") as? Bool ?? true
+        case .youTube: UserDefaults.standard.object(forKey: "scrobbleYouTube") as? Bool ?? true
+        case .spotifyWeb: UserDefaults.standard.bool(forKey: "scrobbleSpotifyWeb")
+        case .appleMusicWeb: UserDefaults.standard.object(forKey: "scrobbleAppleMusicWeb") as? Bool ?? true
         }
     }
 }
@@ -67,7 +87,16 @@ final class NowPlayingListener: ObservableObject {
     func refresh() {
         var snapshots: [Snapshot] = []
         var firstError: String?
+        let browserPlaybacks = BrowserPlaybackStore.isEnabled() ? BrowserPlaybackStore.load() : []
         for service in PlaybackService.allCases where service.isEnabled {
+            if service.isBrowser {
+                if let playback = browserPlaybacks.first(where: { $0.service == service.rawValue }),
+                   playback.isMusic != false || UserDefaults.standard.bool(forKey: "scrobbleAnyYouTubeVideo") {
+                    snapshots.append(Snapshot(source: service, track: playback.track, isPlaying: playback.isPlaying,
+                                              position: playback.position, id: playback.id))
+                }
+                continue
+            }
             guard !NSRunningApplication.runningApplications(withBundleIdentifier: service.bundleID).isEmpty else { continue }
             let (snapshot, error) = read(service)
             if let snapshot { snapshots.append(snapshot) }
@@ -138,7 +167,7 @@ final class NowPlayingListener: ObservableObject {
                 return {player state as text, name of current track, artist of current track, album of current track, duration of current track, player position, id of current track}
             end tell
             """
-        case .untitled:
+        case .untitled, .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb:
             return (nil, nil)
         }
         var scriptError: NSDictionary?

@@ -6,6 +6,8 @@ struct AppConfiguration {
     var discordApplicationID = ""
     var discordSpotifyApplicationID = ""
     var discordUntitledApplicationID = ""
+    var discordSoundCloudApplicationID = ""
+    var discordYouTubeMusicApplicationID = ""
     var spotifyClientID = ""
     var spotifyClientSecret = ""
 
@@ -17,6 +19,8 @@ struct AppConfiguration {
                                 discordApplicationID: values["DISCORD_APPLICATION_ID"] ?? "",
                                 discordSpotifyApplicationID: values["DISCORD_APPLICATION_ID_SPOTIFY"] ?? "",
                                 discordUntitledApplicationID: values["DISCORD_APPLICATION_ID_UNTITLED"] ?? "",
+                                discordSoundCloudApplicationID: values["DISCORD_APPLICATION_ID_SOUNDCLOUD"] ?? "",
+                                discordYouTubeMusicApplicationID: values["DISCORD_APPLICATION_ID_YOUTUBE_MUSIC"] ?? "",
                                 spotifyClientID: values["SPOTIFY_CLIENT_ID"] ?? "",
                                 spotifyClientSecret: values["SPOTIFY_CLIENT_SECRET"] ?? "")
     }
