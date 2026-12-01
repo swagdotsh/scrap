@@ -41,6 +41,8 @@ struct ContentView: View {
     @State private var showPeriodPicker = false
     @State private var accountStart: Date?
     @State private var details: ListeningDetails?
+    @State private var artistTab: String?
+    @State private var creditedDetails: [String: ArtistDetails] = [:]
     @State private var recent: [RecentScrobble] = []
     @State private var remoteNowPlaying: RecentScrobble?
     @State private var profile: ListenerProfile?
@@ -172,13 +174,20 @@ struct ContentView: View {
         }
         .task(id: "\(detailTaskID)-animated-\(animatedAlbumCovers && prioritizeAnimatedCovers)") {
             details = nil
+            artistTab = nil
+            creditedDetails = [:]
             guard let track = shownTrack?.track else { return }
-            let result = await client.listeningDetails(for: artistDetailsTrack(track), preferAnimatedCovers: animatedAlbumCovers && prioritizeAnimatedCovers) { partial in
+            let artistTrack = artistDetailsTrack(track)
+            let result = await client.listeningDetails(for: artistTrack, preferAnimatedCovers: animatedAlbumCovers && prioritizeAnimatedCovers) { partial in
                 guard !Task.isCancelled else { return }
                 details = partial
             }
             guard !Task.isCancelled else { return }
             details = result
+            let credited = LastFMClient.creditedArtists(in: artistTrack.artist, preservedArtistNames: preservedArtistNames)
+            if credited.count > 1, result.artist.biography.isEmpty, artistTab == nil {
+                artistTab = credited.first
+            }
         }
         .task(id: "\(selection.rawValue)-\(client.username ?? "")-\(client.canScrobble)-\(refreshID)-\(selection == .profile ? chartPeriod.rawValue : "")-\(selection == .reports ? reportTaskID : "")") {
             guard client.canScrobble else {
@@ -336,7 +345,7 @@ struct ContentView: View {
         }
         }
         if let track = shownTrack?.track, let details {
-            aboutArtist(artistDetailsTrack(track).artist, details: details.artist)
+            aboutArtists(artistDetailsTrack(track).artist, details: details.artist)
         }
         }.padding(.top, 16)
     }
@@ -414,6 +423,35 @@ struct ContentView: View {
         }.scrollIndicators(.automatic)
     }
 
+    private func aboutArtists(_ name: String, details: ArtistDetails) -> some View {
+        let credited = LastFMClient.creditedArtists(in: name, preservedArtistNames: preservedArtistNames)
+        let tab = artistTab.flatMap { credited.contains($0) ? $0 : nil }
+        return VStack(alignment: .leading, spacing: 14) {
+            if credited.count > 1 {
+                Picker("Artist", selection: $artistTab) {
+                    Text("All artists").tag(String?.none)
+                    ForEach(credited, id: \.self) { Text($0).tag(Optional($0)) }
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 520, alignment: .leading)
+            }
+            if let tab {
+                if let tabDetails = creditedDetails[tab] {
+                    aboutArtist(tab, details: tabDetails)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                }
+            } else {
+                aboutArtist(name, details: details)
+            }
+        }
+        .task(id: "\(name)|\(tab ?? "")") {
+            guard let tab, creditedDetails[tab] == nil else { return }
+            let loaded = await client.artistDetails(for: tab).details
+            guard !Task.isCancelled else { return }
+            creditedDetails[tab] = loaded
+        }
+    }
+
     private func aboutArtist(_ name: String, details: ArtistDetails) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 24) {
@@ -452,7 +490,9 @@ struct ContentView: View {
                                 }
                                 .frame(width: 32, height: 32).clipShape(RoundedRectangle(cornerRadius: 4))
                                 Text(item.name).font(.callout).lineLimit(2).multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     Text("Top tracks").font(.subheadline.bold()).padding(.top, 4)
@@ -464,7 +504,9 @@ struct ContentView: View {
                             HStack(spacing: 8) {
                                 profileImage(item.imageURL, size: 32, alternatives: item.imageAlternatives)
                                 Text(item.name).font(.callout).lineLimit(2).multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     Text("Tags").font(.subheadline.bold()).padding(.top, 4)

@@ -405,6 +405,15 @@ struct scrapTests {
                                      removeAppleMusicEdition: true, usePrimaryArtist: false)["album"] == middle.album)
     }
 
+    @Test func creditedArtistsSplitsCollaborations() {
+        #expect(LastFMClient.creditedArtists(in: "Yeat & Lyfestyle Corporation") == ["Yeat", "Lyfestyle Corporation"])
+        #expect(LastFMClient.creditedArtists(in: "Kanye West & JAY-Z") == ["Kanye West", "JAY-Z"])
+        #expect(LastFMClient.creditedArtists(in: "A, B & C") == ["A", "B", "C"])
+        #expect(LastFMClient.creditedArtists(in: "Earth, Wind & Fire & Guest") == ["Earth, Wind & Fire", "Guest"])
+        #expect(LastFMClient.creditedArtists(in: "Yeat") == ["Yeat"])
+        #expect(LastFMClient.creditedArtists(in: "Yeat & yeat") == ["Yeat"])
+    }
+
     @Test func primaryArtistPreservesBandNames() {
         for name in ["Earth, Wind & Fire", "earth, wind & fire", "Earth, Wind & Fire & Guest", "Earth, Wind & Fire, Guest"] {
             let track = PlayingTrack(title: "September", artist: name, album: "", duration: 180)

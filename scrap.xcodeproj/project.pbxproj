@@ -143,6 +143,143 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 
+		A01700000000000000000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = scrapSafari.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A01700000000000000000002 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = scrapSafari;
+			sourceTree = "<group>";
+		};
+		A01700000000000000000003 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A01700000000000000000009;
+			buildPhases = (
+				A01700000000000000000004 ,
+				A01700000000000000000005 ,
+				A01700000000000000000006 ,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A01700000000000000000002 ,
+				A01600000000000000000003 ,
+			);
+			name = scrapSafari;
+			packageProductDependencies = (
+			);
+			productName = scrapSafari;
+			productReference = A01700000000000000000001;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A01700000000000000000004 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A01700000000000000000005 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A01700000000000000000006 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A01700000000000000000007 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/scrapSafari.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2.0;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/scrapSafari-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = scrap;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.swagrelated.scrap.safari;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				DEVELOPMENT_TEAM = 53QB8M458U;
+			};
+			name = Debug;
+		};
+		A01700000000000000000008 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/scrapSafari.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2.0;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/scrapSafari-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = scrap;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
+				MACOSX_DEPLOYMENT_TARGET = 14.6;
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.swagrelated.scrap.safari;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = macosx;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+			};
+			name = Release;
+		};
+		A01700000000000000000009 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A01700000000000000000007 ,
+				A01700000000000000000008 ,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A01700000000000000000010 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F66A64B8303493E5001A1CF1;
+			proxyType = 1;
+			remoteGlobalIDString = A01700000000000000000003;
+			remoteInfo = scrapSafari;
+		};
+		A01700000000000000000011 = {
+			isa = PBXTargetDependency;
+			target = A01700000000000000000003;
+			targetProxy = A01700000000000000000010;
+		};
+		A01700000000000000000012 = {isa = PBXBuildFile; fileRef = A01700000000000000000001; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		A01700000000000000000013 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A01700000000000000000012 ,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
 		A01500000000000000000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = scrapWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A01500000000000000000002 = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -368,6 +505,7 @@
 				A01500000000000000000002 ,
 				A01600000000000000000003 ,
 				A01600000000000000000002 ,
+				A01700000000000000000002 ,
 				F66A64C1303493E5001A1CF1 ,
 				F606D2C6304E9C3B006A3B2D ,
 			);
@@ -381,6 +519,7 @@
 				F66A64D7303493E6001A1CF1 ,
 				A01500000000000000000001 ,
 				A01600000000000000000001 ,
+				A01700000000000000000001 ,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -396,12 +535,14 @@
 				A01100000000000000000001 ,
 				A01500000000000000000012 ,
 				A01600000000000000000014 ,
+				A01700000000000000000013 ,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A01500000000000000000011 ,
 				A01600000000000000000012 ,
+				A01700000000000000000011 ,
 			);
 			fileSystemSynchronizedGroups = (
 				F66A64C2303493E5001A1CF1 ,
@@ -478,6 +619,9 @@
 					A01600000000000000000004 = {
 						CreatedOnToolsVersion = 27.2;
 					};
+					A01700000000000000000003 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					F66A64CC303493E6001A1CF1 = {
 						CreatedOnToolsVersion = 26.6;
 						TestTargetID = F66A64BF303493E5001A1CF1;
@@ -508,6 +652,7 @@
 				F66A64D6303493E6001A1CF1 ,
 				A01500000000000000000003 ,
 				A01600000000000000000004 ,
+				A01700000000000000000003 ,
 			);
 		};
 

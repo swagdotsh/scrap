@@ -145,6 +145,16 @@ final class ScrapAppDelegate: NSObject, NSApplicationDelegate {
     }
     #endif
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme == "scrap" && url.host == "settings" {
+            if url.path == "/safari-scrobbling" {
+                PreferencesController.shared.showSafariScrobbling(client: model.client, updateChecker: model.updateChecker)
+            } else {
+                PreferencesController.shared.show(client: model.client, updateChecker: model.updateChecker)
+            }
+        }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         model.desktop.showMainWindow()
         return false

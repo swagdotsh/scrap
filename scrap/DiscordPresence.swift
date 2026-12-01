@@ -280,7 +280,11 @@ final class DiscordPresence: ObservableObject {
     static let serviceApplicationIDs: [PlaybackService: String] = {
         let configuration = AppConfiguration.load()
         let ids: [PlaybackService: String] = [.spotify: configuration.discordSpotifyApplicationID.filter(\.isNumber),
-                                              .untitled: configuration.discordUntitledApplicationID.filter(\.isNumber)]
+                                              .untitled: configuration.discordUntitledApplicationID.filter(\.isNumber),
+                                              .soundCloud: configuration.discordSoundCloudApplicationID.filter(\.isNumber),
+                                              .youTubeMusic: configuration.discordYouTubeMusicApplicationID.filter(\.isNumber),
+                                              .youTube: configuration.discordYouTubeMusicApplicationID.filter(\.isNumber),
+                                              .spotifyWeb: configuration.discordSpotifyApplicationID.filter(\.isNumber)]
         return ids.filter { !$0.value.isEmpty }
     }()
 
@@ -565,6 +569,8 @@ final class DiscordPresence: ObservableObject {
             guard result?.atIndex(1)?.stringValue == trackID, let raw = result?.atIndex(2)?.stringValue,
                   let url = URL(string: raw), url.scheme == "https" else { return nil }
             return url
+        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb:
+            return BrowserPlaybackStore.load().first { $0.service == source?.rawValue && $0.id == trackID }?.artworkURL
         case .appleMusic:
             guard let trackID, let raw = LocalArtwork.appleMusicData(trackID: trackID),
                   let jpeg = Self.coverJPEG(raw) else { return nil }
@@ -679,7 +685,7 @@ final class DiscordPresence: ObservableObject {
     }
 
     nonisolated static func spotifyURL(for track: PlayingTrack, source: PlaybackService?, trackID: String?) -> URL? {
-        if source == .spotify, let id = trackID, id.hasPrefix("spotify:track:") {
+        if source == .spotify || source == .spotifyWeb, let id = trackID, id.hasPrefix("spotify:track:") {
             let trackPart = id.dropFirst("spotify:track:".count)
             if !trackPart.isEmpty, trackPart.allSatisfy({ $0.isLetter || $0.isNumber }) {
                 return URL(string: "https://open.spotify.com/track/\(trackPart)")
@@ -699,7 +705,7 @@ final class DiscordPresence: ObservableObject {
 
     private static func musicLinks(for track: PlayingTrack, source: PlaybackService?, trackID: String?) async -> (songLink: URL?, appleMusic: URL?) {
         let match = await iTunesMatch(for: track)
-        let spotifyLink = source == .spotify ? songLinkURL(spotifyID: trackID) : nil
+        let spotifyLink = source == .spotify || source == .spotifyWeb ? songLinkURL(spotifyID: trackID) : nil
         let catalogLink = (match?["trackId"] as? Int).flatMap { URL(string: "https://song.link/i/\($0)") }
         return (spotifyLink ?? catalogLink, match.flatMap(appleMusicURL))
     }
