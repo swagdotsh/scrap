@@ -640,16 +640,10 @@ final class DiscordPresence: ObservableObject {
     }
 
     private func coverURL(for track: PlayingTrack) async -> URL? {
-        var candidates: [URL] = []
-        if !track.album.isEmpty,
-           let json = try? await client.request(["method": "album.getInfo", "artist": track.artist, "album": track.album]),
-           let album = json["album"] as? [String: Any] {
-            candidates = ArtworkCandidates.urls(album["image"])
-        }
-        if candidates.isEmpty,
-           let json = try? await client.request(["method": "track.getInfo", "artist": track.artist, "track": track.title]),
-           let album = (json["track"] as? [String: Any])?["album"] as? [String: Any] {
-            candidates = ArtworkCandidates.urls(album["image"])
+        var candidates = await coverCandidates(artist: track.artist, track: track)
+        if candidates.isEmpty, !Task.isCancelled,
+           let lead = Self.leadArtist(of: track.artist) {
+            candidates = await coverCandidates(artist: lead, track: track)
         }
         var checked = Set<String>()
         var animated: URL?
@@ -664,6 +658,28 @@ final class DiscordPresence: ObservableObject {
             return frozen
         }
         return animated ?? candidates.first
+    }
+
+    private func coverCandidates(artist: String, track: PlayingTrack) async -> [URL] {
+        if !track.album.isEmpty,
+           let json = try? await client.request(["method": "album.getInfo", "artist": artist, "album": track.album]),
+           let album = json["album"] as? [String: Any] {
+            let candidates = ArtworkCandidates.urls(album["image"])
+            if !candidates.isEmpty { return candidates }
+        }
+        guard !Task.isCancelled,
+              let json = try? await client.request(["method": "track.getInfo", "artist": artist, "track": track.title]),
+              let album = (json["track"] as? [String: Any])?["album"] as? [String: Any] else { return [] }
+        return ArtworkCandidates.urls(album["image"])
+    }
+
+    nonisolated static func leadArtist(of artist: String, preservedArtistNames: String? = nil,
+                                       sharedNames: [String] = PreservedArtistList.names) -> String? {
+        let preserved = preservedArtistNames ?? UserDefaults.standard.string(forKey: "preservedArtistNames") ?? LastFMClient.defaultPreservedArtistNames
+        let credited = LastFMClient.creditedArtists(in: artist, preservedArtistNames: preserved, sharedNames: sharedNames)
+        guard credited.count > 1, let lead = credited.first,
+              lead.caseInsensitiveCompare(artist) != .orderedSame else { return nil }
+        return lead
     }
 
     private static func fetchImage(_ url: URL) async -> Data? {

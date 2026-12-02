@@ -177,4 +177,12 @@ struct DiscordPresenceTests {
         #expect(DiscordPresence.applicationID(for: nil, defaultID: "111", serviceIDs: ids) == "111")
         #expect(DiscordPresence.applicationID(for: .spotify, defaultID: "111", serviceIDs: [:]) == "111")
     }
+
+    @Test func coverFallbackUsesTheLeadArtistOfACollaboration() {
+        #expect(DiscordPresence.leadArtist(of: "Drake & Don Toliver", preservedArtistNames: "", sharedNames: []) == "Drake")
+        #expect(DiscordPresence.leadArtist(of: "Drake, Future & Molly Santana", preservedArtistNames: "", sharedNames: []) == "Drake")
+        #expect(DiscordPresence.leadArtist(of: "Drake", preservedArtistNames: "", sharedNames: []) == nil)
+        #expect(DiscordPresence.leadArtist(of: "Earth, Wind & Fire", preservedArtistNames: "Earth, Wind & Fire", sharedNames: []) == nil)
+        #expect(DiscordPresence.leadArtist(of: "Earth, Wind & Fire & The Emotions", preservedArtistNames: "Earth, Wind & Fire", sharedNames: []) == "Earth, Wind & Fire")
+    }
 }
