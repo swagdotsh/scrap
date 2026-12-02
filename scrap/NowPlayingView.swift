@@ -6,9 +6,12 @@ struct NowPlayingView: View {
     @EnvironmentObject private var scrobbler: PlayCountScrobbler
     @EnvironmentObject private var nowPlaying: NowPlayingListener
     @State private var details: ListeningDetails?
+    @ScaledMetric(relativeTo: .headline) private var sourceIconSize: CGFloat = 16
     @State private var animatedCover: UIImage?
     @State private var remote: RecentScrobble?
     @State private var remoteUser: String?
+    @State private var selectedArtist: String?
+    @State private var artistCache: [String: ArtistDetails] = [:]
     @AppStorage("animatedAlbumCovers") private var animatedSetting = false
     @AppStorage("removeAlbumTypeSuffix") private var removeAlbumTypeSuffix = false
     @AppStorage("removeAppleMusicEdition") private var removeAppleMusicEdition = false
@@ -51,6 +54,19 @@ struct NowPlayingView: View {
         } ?? ""
     }
 
+    private func sourceLine(icon: String, iconScale: CGFloat, name: String) -> some View {
+        HStack(spacing: 5) {
+            Text("Now playing from")
+            Image(icon).resizable().scaledToFit()
+                .frame(width: sourceIconSize * iconScale, height: sourceIconSize * iconScale)
+                .padding(.vertical, -sourceIconSize * (iconScale - 1) / 2)
+                .accessibilityHidden(true)
+            Text(name)
+        }
+        .font(.headline).foregroundStyle(.primary)
+        .accessibilityElement(children: .combine)
+    }
+
     var body: some View {
         List {
             if let (track, isRemote) = shown {
@@ -63,16 +79,20 @@ struct NowPlayingView: View {
                 } header: {
                     if isRemote {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Now playing from another scrobbler").font(.headline).foregroundStyle(.primary)
+                            sourceLine(icon: "LastFMLogo", iconScale: 1.4, name: "another scrobbler")
                             Text("Reported from last.fm. This isn't coming from scrap.")
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                         .textCase(nil)
                         .padding(.bottom, 4)
+                    } else {
+                        sourceLine(icon: "ServiceAppleMusic", iconScale: 1, name: "Apple Music")
+                            .textCase(nil)
+                            .padding(.bottom, 4)
                     }
                 }
                 if let details {
-                    artistSections(infoTrack(track, isRemote: isRemote).artist, details: details.artist)
+                    aboutSections(infoTrack(track, isRemote: isRemote).artist, details: details.artist)
                 } else {
                     Section { ProgressView().frame(maxWidth: .infinity) }
                 }
@@ -84,10 +104,22 @@ struct NowPlayingView: View {
         .refreshable { await scrobbler.sync(); await lastFM.retryPending(); await loadRemote() }
         .task(id: "\(lastFM.username ?? "")|\(shownKey)") {
             details = nil
+            selectedArtist = nil
+            artistCache = [:]
             guard let (shownTrack, isRemote) = shown else { return }
             let track = infoTrack(shownTrack, isRemote: isRemote)
             let result = await lastFM.listeningDetails(for: track)
-            if !Task.isCancelled { details = result }
+            guard !Task.isCancelled else { return }
+            let credited = creditedArtists(track.artist)
+            if credited.count > 1, result.artist.biography.isEmpty { selectedArtist = credited.first }
+            details = result
+        }
+        .task(id: selectedArtist) {
+            guard let name = selectedArtist, artistCache[name] == nil else { return }
+            let key = shownKey
+            let result = await lastFM.artistDetails(for: name)
+            guard !Task.isCancelled, key == shownKey, selectedArtist == name else { return }
+            artistCache[name] = result.details
         }
         .task(id: "\(lastFM.username ?? "")|\(nowPlaying.isPlaying)") {
             if remoteUser != lastFM.username { remote = nil; remoteUser = lastFM.username }
@@ -220,8 +252,41 @@ struct NowPlayingView: View {
         .accessibilityLabel(loved ? "Unlove" : "Love")
     }
 
-    @ViewBuilder private func artistSections(_ name: String, details: ArtistDetails) -> some View {
+    // MARK: About
+
+    private func creditedArtists(_ name: String) -> [String] {
+        LastFMClient.creditedArtists(in: name, preservedArtistNames: preservedArtistNames)
+    }
+
+    @ViewBuilder private func aboutSections(_ name: String, details: ArtistDetails) -> some View {
+        let credited = creditedArtists(name)
+        if credited.count > 1 {
+            let selected = selectedArtist.flatMap { credited.contains($0) ? $0 : nil }
+            if let selected {
+                if let artist = artistCache[selected] {
+                    artistSections(selected, details: artist, credited: credited)
+                } else {
+                    Section {
+                        ArtistSwitcher(artists: credited, selection: $selectedArtist)
+                        ProgressView().frame(maxWidth: .infinity)
+                            .accessibilityLabel("Loading \(selected)")
+                    } header: {
+                        Text("About \(selected)")
+                    }
+                }
+            } else {
+                artistSections(name, details: details, credited: credited)
+            }
+        } else {
+            artistSections(name, details: details, credited: [])
+        }
+    }
+
+    @ViewBuilder private func artistSections(_ name: String, details: ArtistDetails, credited: [String]) -> some View {
         Section {
+            if credited.count > 1 {
+                ArtistSwitcher(artists: credited, selection: $selectedArtist)
+            }
             HStack(alignment: .top, spacing: 12) {
                 ArtistPortrait(name: name, size: 72)
                 Text(details.biography.isEmpty ? "No biography available." : details.biography)
@@ -240,7 +305,8 @@ struct NowPlayingView: View {
         if !details.topAlbums.isEmpty {
             Section("Top albums") {
                 ForEach(details.topAlbums) { album in
-                    LinkRow(url: album.url, title: album.name) { RemoteArtwork(url: album.imageURL, symbol: "opticaldisc") }
+                    LinkRow(url: album.url, title: album.name, titleLineLimit: 2) { RemoteArtwork(url: album.imageURL, symbol: "opticaldisc") }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -248,7 +314,8 @@ struct NowPlayingView: View {
         if !details.topTracks.isEmpty {
             Section("Top tracks") {
                 ForEach(details.topTracks) { track in
-                    LinkRow(url: track.url, title: track.name) { RemoteArtwork(url: track.imageURL) }
+                    LinkRow(url: track.url, title: track.name, titleLineLimit: 2) { RemoteArtwork(url: track.imageURL) }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -277,5 +344,54 @@ struct NowPlayingView: View {
                 .scrollIndicators(.hidden)
             }
         }
+    }
+}
+
+// MARK: - Artist switcher
+
+struct ArtistSwitcher: View {
+    let artists: [String]
+    @Binding var selection: String?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Picker("Artist", selection: $selection) {
+                Text("All artists").tag(String?.none)
+                ForEach(artists, id: \.self) { name in
+                    Text(name).tag(Optional(name))
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .frame(maxWidth: .infinity)
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    capsule("All artists", tag: nil)
+                    ForEach(artists, id: \.self) { name in capsule(name, tag: name) }
+                }
+                .padding(.vertical, 2)
+            }
+            .scrollIndicators(.hidden)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Artist")
+        }
+    }
+
+    private func capsule(_ title: String, tag: String?) -> some View {
+        let isSelected = selection == tag
+        return Button {
+            selection = tag
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .foregroundStyle(isSelected ? Color(.systemBackground) : .primary)
+                .background(isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.quaternary), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

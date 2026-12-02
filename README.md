@@ -26,6 +26,9 @@ This is the `ios` branch. For the macOS app (and Windows beta), see [`main`](htt
 
 - See how many times you've scrobbled an artist or track
 - Artist biographies, tags, similar artists, top albums & tracks
+- For collaborations (like "Yeat & Lyfestyle Corporation"), switch between **All artists** and each credited artist's own bio, photo, plays, top albums & tracks, tags and similar artists
+- Opens on the first artist when last.fm has no bio for the combined credit
+- Collaborations use the first credited artist's photo, falling back to the combined credit's photo
 - Weekly (Saturday to Friday), monthly and yearly reports: scrobbles vs the previous period, top artist, album and track, top tags, a listening clock showing the hours you listen most, and new artists, albums and tracks you discovered
 - Monthly and yearly reports add the day you scrobbled the most; yearly reports add a month-by-month chart and the month you scrobbled the most, each with its top artist, track and album
 - Open any past week, month or year from a calendar; your last 4 weekly reports are saved on your iPhone

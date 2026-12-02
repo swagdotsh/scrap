@@ -179,6 +179,7 @@ struct LinkRow<Artwork: View>: View {
     let title: String
     var subtitle: String? = nil
     var trailing: String? = nil
+    var titleLineLimit = 1
     @ViewBuilder let artwork: () -> Artwork
 
     var body: some View {
@@ -186,7 +187,9 @@ struct LinkRow<Artwork: View>: View {
             HStack(spacing: 12) {
                 artwork()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary).lineLimit(1)
+                    Text(title).foregroundStyle(.primary).lineLimit(titleLineLimit)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let subtitle, !subtitle.isEmpty {
                         Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }

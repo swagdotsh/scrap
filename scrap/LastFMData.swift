@@ -183,41 +183,58 @@ extension LastFMClient {
                 details.trackCount = Self.count(info["userplaycount"])
             }
         } catch {}
-        do {
-            let json = try await request(["method": "artist.getInfo", "artist": track.artist, "username": username])
-            let info = json["artist"] as? [String: Any]
-            let stats = info?["stats"] as? [String: Any]
-            details.artistCount = Self.count(stats?["userplaycount"])
-            details.artist.totalPlays = Self.count(stats?["playcount"] ?? stats?["plays"])
-            details.artist.url = MusicLink.parse(info).first?.url
-            let bio = info?["bio"] as? [String: Any]
-            details.artist.biography = ArtistDetails.plainBiography(bio?["summary"] as? String ?? "")
-            let tags = info?["tags"] as? [String: Any]
-            details.artist.tags = MusicLink.parse(tags?["tag"], limit: 5)
-            let similar = info?["similar"] as? [String: Any]
-            details.artist.similar = MusicLink.parse(similar?["artist"], limit: 10)
-        } catch { }
         if !Task.isCancelled,
            let json = try? await request(["method": "track.getTopTags", "artist": track.artist, "track": track.title]),
            let tags = json["toptags"] as? [String: Any] {
             details.trackTags = MusicLink.parse(tags["tag"], limit: 5)
         }
-        if !Task.isCancelled {
-            if let json = try? await request(["method": "artist.getTopTracks", "artist": track.artist, "limit": "3"]),
-               let root = json["toptracks"] as? [String: Any] {
-                details.artist.topTracks = MusicLink.parse(root["track"], limit: 3)
-                for index in details.artist.topTracks.indices where details.artist.topTracks[index].imageURL == nil {
-                    guard !Task.isCancelled else { return details }
-                    details.artist.topTracks[index].imageURL = await trackArtwork(artist: track.artist, track: details.artist.topTracks[index].name)
-                }
-            }
-            if !Task.isCancelled,
-               let json = try? await request(["method": "artist.getTopAlbums", "artist": track.artist, "limit": "3"]),
-               let root = json["topalbums"] as? [String: Any] {
-                details.artist.topAlbums = MusicLink.parse(root["album"], limit: 3)
+        guard !Task.isCancelled else { return details }
+        let artist = await artistDetails(for: track.artist)
+        details.artist = artist.details
+        details.artistCount = artist.userPlays
+        return details
+    }
+
+    func artistDetails(for name: String) async -> (details: ArtistDetails, userPlays: Int?) {
+        var details = ArtistDetails()
+        var userPlays: Int?
+        var params = ["method": "artist.getInfo", "artist": name]
+        if let username { params["username"] = username }
+        if let json = try? await request(params) {
+            let info = json["artist"] as? [String: Any]
+            let stats = info?["stats"] as? [String: Any]
+            userPlays = Self.count(stats?["userplaycount"])
+            details.totalPlays = Self.count(stats?["playcount"] ?? stats?["plays"])
+            details.url = MusicLink.parse(info).first?.url
+            let bio = info?["bio"] as? [String: Any]
+            details.biography = ArtistDetails.plainBiography(bio?["summary"] as? String ?? "")
+            let tags = info?["tags"] as? [String: Any]
+            details.tags = MusicLink.parse(tags?["tag"], limit: 5)
+            let similar = info?["similar"] as? [String: Any]
+            details.similar = MusicLink.parse(similar?["artist"], limit: 10)
+        }
+        guard !Task.isCancelled else { return (details, userPlays) }
+        if let json = try? await request(["method": "artist.getTopTracks", "artist": name, "limit": "3"]),
+           let root = json["toptracks"] as? [String: Any] {
+            details.topTracks = MusicLink.parse(root["track"], limit: 3)
+            for index in details.topTracks.indices where details.topTracks[index].imageURL == nil {
+                guard !Task.isCancelled else { return (details, userPlays) }
+                details.topTracks[index].imageURL = await trackArtwork(artist: name, track: details.topTracks[index].name)
             }
         }
-        return details
+        guard !Task.isCancelled else { return (details, userPlays) }
+        if let json = try? await request(["method": "artist.getTopAlbums", "artist": name, "limit": "10"]),
+           let root = json["topalbums"] as? [String: Any] {
+            var seen = Set<String>()
+            details.topAlbums = Array(MusicLink.parse(root["album"], limit: 10)
+                .filter { seen.insert($0.name.lowercased()).inserted }
+                .prefix(3))
+            for index in details.topAlbums.indices where details.topAlbums[index].imageURL == nil {
+                guard !Task.isCancelled else { return (details, userPlays) }
+                details.topAlbums[index].imageURL = await albumCoverURL(artist: name, album: details.topAlbums[index].name)
+            }
+        }
+        return (details, userPlays)
     }
 
     func recentScrobbles(limit: Int = 50) async throws -> (nowPlaying: RecentScrobble?, scrobbles: [RecentScrobble]) {

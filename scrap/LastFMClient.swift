@@ -496,6 +496,40 @@ final class LastFMClient: ObservableObject {
 
     nonisolated static let defaultPreservedArtistNames = "Earth, Wind & Fire"
 
+    nonisolated static func primaryArtist(in artist: String, preservedArtistNames: String = defaultPreservedArtistNames) -> String {
+        let protectedNames = preservedArtistNames.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .sorted { $0.count > $1.count }
+        let protectedRange = protectedNames.compactMap { name -> Range<String.Index>? in
+            guard let range = artist.range(of: name, options: [.anchored, .caseInsensitive]) else { return nil }
+            let remainder = artist[range.upperBound...]
+            guard remainder.isEmpty || remainder.hasPrefix(" & ") || remainder.hasPrefix(", ") else { return nil }
+            return range
+        }.first
+        if let protectedRange { return String(artist[protectedRange]) }
+        let separators = [artist.range(of: ", "), artist.range(of: " & ")].compactMap { $0 }
+        guard let separator = separators.min(by: { $0.lowerBound < $1.lowerBound }) else { return artist }
+        return String(artist[..<separator.lowerBound])
+    }
+
+    nonisolated static func creditedArtists(in artist: String, preservedArtistNames: String = defaultPreservedArtistNames) -> [String] {
+        var names: [String] = []
+        var remaining = artist
+        while !remaining.isEmpty {
+            let first = primaryArtist(in: remaining, preservedArtistNames: preservedArtistNames)
+            remaining = String(remaining.dropFirst(first.count))
+            if let separator = [" & ", ", "].first(where: remaining.hasPrefix) {
+                remaining = String(remaining.dropFirst(separator.count))
+            }
+            let name = first.trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty, !names.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                names.append(name)
+            }
+        }
+        return names
+    }
+
     func scrobbledNames(for track: PlayingTrack) -> (artist: String, title: String, album: String) {
         let params = metadata(track)
         return (params["artist"] ?? track.artist, params["track"] ?? track.title, params["album"] ?? track.album)
@@ -528,27 +562,7 @@ final class LastFMClient: ObservableObject {
             }
         }
 
-        var artist = track.artist
-        if usePrimaryArtist {
-            let protectedNames = preservedArtistNames.components(separatedBy: .newlines)
-                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .filter { !$0.isEmpty }
-                .sorted { $0.count > $1.count }
-            let protectedRange = protectedNames.compactMap { name -> Range<String.Index>? in
-                guard let range = artist.range(of: name, options: [.anchored, .caseInsensitive]) else { return nil }
-                let remainder = artist[range.upperBound...]
-                guard remainder.isEmpty || remainder.hasPrefix(" & ") || remainder.hasPrefix(", ") else { return nil }
-                return range
-            }.first
-            if let protectedRange {
-                artist = String(artist[protectedRange])
-            } else {
-                let separators = [artist.range(of: ", "), artist.range(of: " & ")].compactMap { $0 }
-                if let separator = separators.min(by: { $0.lowerBound < $1.lowerBound }) {
-                    artist = String(artist[..<separator.lowerBound])
-                }
-            }
-        }
+        let artist = usePrimaryArtist ? primaryArtist(in: track.artist, preservedArtistNames: preservedArtistNames) : track.artist
 
         let title = removeFeaturedArtists ? Self.removingFeaturedArtists(from: track.title) : track.title
         var params = ["track": title, "artist": artist, "album": album]

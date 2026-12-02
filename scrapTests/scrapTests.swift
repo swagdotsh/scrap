@@ -46,4 +46,22 @@ struct scrapTests {
         #expect(await cache.read("artist", now: Date().addingTimeInterval(24 * 60 * 60 + 1)) == nil)
         #expect(await cache.read("artist") == nil)
     }
+
+    @Test func creditedArtistsSplitsCollaborations() {
+        #expect(LastFMClient.creditedArtists(in: "Yeat & Lyfestyle Corporation") == ["Yeat", "Lyfestyle Corporation"])
+        #expect(LastFMClient.creditedArtists(in: "Kanye West & JAY-Z") == ["Kanye West", "JAY-Z"])
+        #expect(LastFMClient.creditedArtists(in: "A, B & C") == ["A", "B", "C"])
+        #expect(LastFMClient.creditedArtists(in: "Earth, Wind & Fire & Guest") == ["Earth, Wind & Fire", "Guest"])
+        #expect(LastFMClient.creditedArtists(in: "Yeat") == ["Yeat"])
+        #expect(LastFMClient.creditedArtists(in: "Yeat & yeat") == ["Yeat"])
+    }
+
+    @Test func primaryArtistMetadataIsUnchanged() {
+        let track = PlayingTrack(title: "Song", artist: "Drake, Future & Molly Santana", album: "Album", duration: nil)
+        #expect(LastFMClient.metadata(for: track, removeAlbumTypeSuffix: false, usePrimaryArtist: true)["artist"] == "Drake")
+        #expect(LastFMClient.metadata(for: track, removeAlbumTypeSuffix: false, usePrimaryArtist: false)["artist"] == track.artist)
+        let band = PlayingTrack(title: "Song", artist: "Earth, Wind & Fire & Guest", album: "", duration: nil)
+        #expect(LastFMClient.metadata(for: band, removeAlbumTypeSuffix: false, usePrimaryArtist: true)["artist"] == "Earth, Wind & Fire")
+        #expect(LastFMClient.primaryArtist(in: "Yeat & Lyfestyle Corporation") == "Yeat")
+    }
 }

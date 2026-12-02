@@ -21,8 +21,26 @@ final class ArtistPortraitStore {
         }
     }
 
-    func portrait(for name: String) async -> UIImage? {
+    func portraits(for name: String, limit: Int = 9) async -> [UIImage] {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let preserved = UserDefaults.standard.string(forKey: "preservedArtistNames") ?? LastFMClient.defaultPreservedArtistNames
+        let credited = LastFMClient.creditedArtists(in: name, preservedArtistNames: preserved)
+        if credited.count > 1 {
+            let found = await withTaskGroup(of: (Int, UIImage?).self) { group in
+                for (index, artist) in credited.prefix(limit).enumerated() {
+                    group.addTask { (index, await self.cachedPortrait(for: artist)) }
+                }
+                var results: [(Int, UIImage?)] = []
+                for await result in group { results.append(result) }
+                return results
+            }
+            let images = found.sorted { $0.0 < $1.0 }.compactMap(\.1)
+            if !images.isEmpty { return images }
+        }
+        return await cachedPortrait(for: name).map { [$0] } ?? []
+    }
+
+    private func cachedPortrait(for name: String) async -> UIImage? {
         let key = name.lowercased()
         guard !key.isEmpty else { return nil }
         if let entry = memory[key], entry.expires > Date() { return entry.image }
@@ -265,12 +283,12 @@ nonisolated struct SpotifyArtistSearchResponse: Decodable {
 struct ArtistPortrait: View {
     let name: String
     var size: CGFloat? = 64
-    @State private var image: UIImage?
+    @State private var images: [UIImage] = []
 
     var body: some View {
         Group {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
+            if !images.isEmpty {
+                collage
             } else {
                 RoundedRectangle(cornerRadius: 8).fill(.quaternary)
                     .overlay(Image(systemName: "person.crop.circle").font(.system(size: (size ?? 120) * 0.4)).foregroundStyle(.secondary))
@@ -279,10 +297,41 @@ struct ArtistPortrait: View {
         .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: 8))
         .accessibilityLabel("Portrait of \(name)")
         .task(id: name) {
-            image = nil
-            let result = await ArtistPortraitStore.shared.portrait(for: name)
+            images = []
+            let result = await ArtistPortraitStore.shared.portraits(for: name)
             guard !Task.isCancelled else { return }
-            image = result
+            images = result
         }
+    }
+
+    private var collage: some View {
+        let gap = max(1, (size ?? 300) / 128)
+        return HStack(spacing: gap) {
+            ForEach(Array(Self.columns(of: images).enumerated()), id: \.offset) { _, column in
+                VStack(spacing: gap) {
+                    ForEach(Array(column.enumerated()), id: \.offset) { _, image in tile(image) }
+                }
+            }
+        }
+    }
+
+    static func columns<Item>(of items: [Item]) -> [[Item]] {
+        let count = items.count
+        let columnCount = Int(Double(count).squareRoot().rounded(.up))
+        var result: [[Item]] = []
+        var start = 0
+        for column in 0..<columnCount {
+            let length = (count - start) / (columnCount - column)
+            result.append(Array(items[start..<start + length]))
+            start += length
+        }
+        return result
+    }
+
+    private func tile(_ image: UIImage) -> some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(Image(uiImage: image).resizable().scaledToFill())
+            .clipped()
     }
 }
