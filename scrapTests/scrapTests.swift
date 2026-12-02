@@ -451,4 +451,9 @@ struct scrapTests {
         #expect(LastFMClient.metadata(for: track, removeAlbumTypeSuffix: false, usePrimaryArtist: false)["artist"] == track.artist)
     }
 
+    @Test func artistCollageColumnsKeepLeadArtistsLarger() {
+        let shapes = (1...9).map { count in ArtistPortrait.columns(of: Array(1...count)).map(\.count) }
+        #expect(shapes == [[1], [1, 1], [1, 2], [2, 2], [1, 2, 2], [2, 2, 2], [2, 2, 3], [2, 3, 3], [3, 3, 3]])
+        #expect(ArtistPortrait.columns(of: Array(1...5)).flatMap { $0 } == Array(1...5))
+    }
 }

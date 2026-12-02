@@ -34,7 +34,7 @@ final class ArtistPortraitStore {
         return image
     }
 
-    func portraits(forCredited name: String, limit: Int = 3) async -> [NSImage] {
+    func portraits(forCredited name: String, limit: Int = 9) async -> [NSImage] {
         let preserved = UserDefaults.standard.string(forKey: "preservedArtistNames") ?? LastFMClient.defaultPreservedArtistNames
         let credited = LastFMClient.creditedArtists(in: name, preservedArtistNames: preserved)
         if credited.count > 1 {
@@ -294,25 +294,28 @@ struct ArtistPortrait: View {
         }
     }
 
-    @ViewBuilder private var collage: some View {
+    private var collage: some View {
         let gap = max(1, size / 128)
-        switch images.count {
-        case 1:
-            tile(images[0])
-        case 2:
-            HStack(spacing: gap) {
-                tile(images[0])
-                tile(images[1])
-            }
-        default:
-            HStack(spacing: gap) {
-                tile(images[0])
+        return HStack(spacing: gap) {
+            ForEach(Array(Self.columns(of: images).enumerated()), id: \.offset) { _, column in
                 VStack(spacing: gap) {
-                    tile(images[1])
-                    tile(images[2])
+                    ForEach(Array(column.enumerated()), id: \.offset) { _, image in tile(image) }
                 }
             }
         }
+    }
+
+    static func columns<Item>(of items: [Item]) -> [[Item]] {
+        let count = items.count
+        let columnCount = Int(Double(count).squareRoot().rounded(.up))
+        var result: [[Item]] = []
+        var start = 0
+        for column in 0..<columnCount {
+            let length = (count - start) / (columnCount - column)
+            result.append(Array(items[start..<start + length]))
+            start += length
+        }
+        return result
     }
 
     private func tile(_ image: NSImage) -> some View {
