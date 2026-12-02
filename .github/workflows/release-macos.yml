@@ -57,6 +57,23 @@ jobs:
             exit 1
           fi
 
+      - name: Write app credentials
+        shell: bash
+        env:
+          APP_ENV: ${{ secrets.APP_ENV }}
+        run: |
+          if [[ -z "$APP_ENV" ]]; then
+            echo "::error::Add the APP_ENV repository secret with the contents of .env."
+            exit 1
+          fi
+          printf '%s\n' "$APP_ENV" > .env
+          for key in LASTFM_API_KEY LASTFM_SHARED_SECRET; do
+            if ! grep -q "^$key=." .env; then
+              echo "::error::APP_ENV is missing $key."
+              exit 1
+            fi
+          done
+
       - name: Select Xcode
         shell: bash
         env:
