@@ -457,13 +457,13 @@ struct ContentView: View {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let url = details.url {
-                        Link("About \(name)", destination: url).font(.headline)
+                        Link(destination: url) { Text("About \(name)").multilineTextAlignment(.leading) }.font(.headline)
                     } else {
-                        Text("About \(name)").font(.headline)
+                        Text("About \(name)").font(.headline).multilineTextAlignment(.leading)
                     }
                     if !details.biography.isEmpty {
                         ArtistBiography(name: name, text: details.biography)
-                        Link("More about \(name)", destination: MusicItem.artist(name).url).font(.caption)
+                        Link(destination: MusicItem.artist(name).url) { Text("More about \(name)").multilineTextAlignment(.leading) }.font(.caption)
                     } else {
                         ArtistPortrait(name: name, size: 72)
                         Text("No biography available.").font(.caption).foregroundStyle(.secondary)
