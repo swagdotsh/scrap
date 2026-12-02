@@ -38,6 +38,17 @@ enum PlaybackService: String, CaseIterable {
         }
     }
 
+    var iconName: String {
+        switch self {
+        case .appleMusic, .appleMusicWeb: "ServiceAppleMusic"
+        case .spotify, .spotifyWeb: "ServiceSpotify"
+        case .untitled: "ServiceUntitled"
+        case .soundCloud: "ServiceSoundCloud"
+        case .youTubeMusic: "ServiceYouTubeMusic"
+        case .youTube: "ServiceYouTube"
+        }
+    }
+
     var isEnabled: Bool {
         switch self {
         case .appleMusic: UserDefaults.standard.object(forKey: "scrobbleAppleMusic") as? Bool ?? true

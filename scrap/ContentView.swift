@@ -265,16 +265,28 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 10) {
         if shownTrack?.isRemote == true {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Now playing from another scrobbler")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("Now playing from")
+                    Image("LastFMLogo").resizable().scaledToFit().frame(width: 16, height: 16).padding(.vertical, -2)
+                        .accessibilityHidden(true)
+                    Text("another scrobbler")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
                 Text("Reported from last.fm. This isn't coming from scrap.")
                     .font(.caption).foregroundStyle(.tertiary)
             }
         } else if let source = listener.source {
-            Text("Now playing from \(source.name)")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                Text("Now playing from")
+                Image(source.iconName).resizable().scaledToFit().frame(width: 12, height: 12)
+                    .accessibilityHidden(true)
+                Text(source.name)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
         HStack(alignment: .top, spacing: 20) {
             Group {
