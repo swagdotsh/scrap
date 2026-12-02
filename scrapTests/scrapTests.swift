@@ -414,6 +414,28 @@ struct scrapTests {
         #expect(LastFMClient.creditedArtists(in: "Yeat & yeat") == ["Yeat"])
     }
 
+    @Test func sharedPreservedNamesKeepBandsWhole() {
+        let shared = ["Tyler, The Creator", "Simon & Garfunkel", "Simon"]
+        #expect(LastFMClient.creditedArtists(in: "Tyler, The Creator & Kali Uchis", preservedArtistNames: "", sharedNames: shared)
+                == ["Tyler, The Creator", "Kali Uchis"])
+        #expect(LastFMClient.primaryArtist(in: "simon & garfunkel", preservedArtistNames: "", sharedNames: shared) == "simon & garfunkel")
+        #expect(LastFMClient.primaryArtist(in: "Simon & Guest", preservedArtistNames: "", sharedNames: shared) == "Simon")
+        #expect(LastFMClient.creditedArtists(in: "Drake, Future & Molly Santana", preservedArtistNames: "", sharedNames: shared)
+                == ["Drake", "Future", "Molly Santana"])
+        #expect(LastFMClient.primaryArtist(in: "Yeat & Guest", preservedArtistNames: "Yeat & Guest", sharedNames: []) == "Yeat & Guest")
+    }
+
+    @Test func preservedArtistListParses() throws {
+        #expect(PreservedArtistList.parse("# comment\n\n  Hall & Oates  \nhall & oates\nSam & Dave\n") == ["Hall & Oates", "Sam & Dave"])
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("scrap/PreservedArtists.txt")
+        let names = PreservedArtistList.parse(try String(contentsOf: file, encoding: .utf8))
+        #expect(names.count > 300)
+        #expect(names.contains("Earth, Wind & Fire"))
+        #expect(names.contains("Tyler, The Creator"))
+        #expect(names.allSatisfy { $0.contains("&") || $0.contains(", ") })
+    }
+
     @Test func primaryArtistPreservesBandNames() {
         for name in ["Earth, Wind & Fire", "earth, wind & fire", "Earth, Wind & Fire & Guest", "Earth, Wind & Fire, Guest"] {
             let track = PlayingTrack(title: "September", artist: name, album: "", duration: 180)

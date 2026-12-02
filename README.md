@@ -42,7 +42,8 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 - See how many times you've scrobbled an artist or track
 - Artist biographies, tags & similar artists
 - Collaborations (like "Drake, Future & Molly Santana") get a switcher in the About section: **All artists** shows the combined credit, and each artist's tab shows their own bio, play count, top albums & tracks, tags and similar artists. When last.fm has no bio for the combined credit, scrap opens on the first artist's tab
-- Collaborations use the first artist's photo everywhere in scrap, falling back to the combined credit's photo. Splitting follows the same rules and preserved names (like "Earth, Wind & Fire") as **Use primary artist**
+- Collaborations use the first artist's photo everywhere in scrap, falling back to the combined credit's photo. Splitting follows the same rules and preserved names as **Use primary artist**
+- Established bands and duos with "&" or commas in their names (like "Earth, Wind & Fire", "Tyler, The Creator" or "Simon & Garfunkel") stay whole, using a shared list of 400+ acts in [`scrap/PreservedArtists.txt`](scrap/PreservedArtists.txt). scrap checks it for changes on GitHub once a week and keeps a copy on your Mac for offline use. Add your own names in **Settings → General**; suggestions for the shared list are welcome as pull requests
 - Artist top albums & tracks
 - Album artwork and links to last.fm
 - Weekly (Saturday to Friday), monthly and yearly reports: scrobbles vs the previous period, top artist, album and track, top tags, a listening clock showing the hours you listen most, and new artists, albums and tracks you discovered

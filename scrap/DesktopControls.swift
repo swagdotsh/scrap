@@ -334,6 +334,15 @@ private struct PreferencesView: View {
     @AppStorage("usePrimaryArtist") private var usePrimaryArtist = false
     @AppStorage("removeFeaturedArtists") private var removeFeaturedArtists = false
     @AppStorage("preservedArtistNames") private var preservedArtistNames = LastFMClient.defaultPreservedArtistNames
+    @State private var checkingSharedList = false
+    @State private var sharedListRevision = 0
+
+    private var sharedListSummary: String {
+        _ = sharedListRevision
+        let count = PreservedArtistList.names.count
+        let checked = PreservedArtistList.lastChecked.map { "Last checked \($0.formatted(.relative(presentation: .named)))." } ?? "Not checked yet."
+        return "scrap also keeps \(count) well-known bands and duos whole, like Earth, Wind & Fire and Tyler, The Creator. This list is checked for changes on GitHub once a week and saved on your Mac for offline use. \(checked)"
+    }
     @AppStorage("scrobbleAppleMusic") private var scrobbleAppleMusic = true
     @AppStorage("loveAppleMusicFavorites") private var loveAppleMusicFavorites = false
     @AppStorage("scrobbleSpotify") private var scrobbleSpotify = false
@@ -439,18 +448,34 @@ private struct PreferencesView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if usePrimaryArtist {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Keep these artist names intact").font(.subheadline)
-                        TextEditor(text: $preservedArtistNames)
-                            .font(.body)
-                            .frame(height: 70)
-                            .border(Color.secondary.opacity(0.3))
-                            .accessibilityLabel("Artist names to keep intact")
-                        Text("One artist per line. These names stay intact even when they contain commas or &.")
-                            .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Your own artist names to keep intact").font(.subheadline)
+                    TextEditor(text: $preservedArtistNames)
+                        .font(.body)
+                        .frame(height: 70)
+                        .border(Color.secondary.opacity(0.3))
+                        .accessibilityLabel("Your own artist names to keep intact")
+                    Text("One artist per line. These names stay whole even when they contain commas or &, so they're scrobbled as one artist and don't get separate artist tabs.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(sharedListSummary)
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 10) {
+                        Button(checkingSharedList ? "Checking…" : "Check for updates now") {
+                            checkingSharedList = true
+                            Task {
+                                await PreservedArtistList.refreshIfNeeded(force: true)
+                                sharedListRevision += 1
+                                checkingSharedList = false
+                            }
+                        }
+                        .disabled(checkingSharedList)
+                        Link("View the list", destination: URL(string: "https://github.com/swagdotsh/scrap/blob/main/scrap/PreservedArtists.txt")!)
                     }
+                    .font(.caption)
                 }
+                .onReceive(NotificationCenter.default.publisher(for: PreservedArtistList.didChange)) { _ in sharedListRevision += 1 }
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Support development").font(.headline)
