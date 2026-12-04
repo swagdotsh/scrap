@@ -33,7 +33,7 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 ### Scrobbling
 
 - Scrobble songs playing in Apple Music or Spotify to last.fm
-- Scrobble SoundCloud, YouTube Music, YouTube, Spotify and Apple Music on the web in Safari with scrap's Safari extension, and turn it on or off from the Safari toolbar or the menu bar
+- Scrobble SoundCloud, YouTube Music, YouTube, Spotify, Apple Music and [untitled] on the web (untitled.stream) in Safari with scrap's Safari extension, and turn it on or off from the Safari toolbar or the menu bar
 - Update your last.fm now-playing status
 - Queue unsuccessful scrobbles for retry
 
@@ -42,7 +42,7 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 - See how many times you've scrobbled an artist or track
 - Artist biographies, tags & similar artists
 - Collaborations (like "Drake, Future & Molly Santana") get a switcher in the About section: **All artists** shows the combined credit, and each artist's tab shows their own bio, play count, top albums & tracks, tags and similar artists. When last.fm has no bio for the combined credit, scrap opens on the first artist's tab
-- Collaborations use the first artist's photo everywhere in scrap, falling back to the combined credit's photo. Splitting follows the same rules and preserved names as **Use primary artist**
+- Collaborations show a collage of up to 9 credited artists' photos everywhere in scrap (2 side by side; 3 as one on the left and two stacked on the right; more in up to 3 columns), falling back to the combined credit's photo. Splitting follows the same rules and preserved names as **Use primary artist**
 - Established bands and duos with "&" or commas in their names (like "Earth, Wind & Fire", "Tyler, The Creator" or "Simon & Garfunkel") stay whole, using a shared list of 400+ acts in [`scrap/PreservedArtists.txt`](scrap/PreservedArtists.txt). scrap checks it for changes on GitHub once a week and keeps a copy on your Mac for offline use. Add your own names in **Settings → General**; suggestions for the shared list are welcome as pull requests
 - Artist top albums & tracks
 - Album artwork and links to last.fm
@@ -65,7 +65,7 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 - Show what you're listening to on your Discord profile while scrap and the Discord desktop app are open
 - Your status reads "Listening to *artist*" (or the track or app name), with the track, artist and album, the cover, and a live time bar
 - Customizable text for each line using `{title}`, `{artist}`, `{album}` and `{service}`, e.g. "by {artist}" or "on {album}"
-- Covers from last.fm (animated covers are frozen to a still frame) or from your music app, including custom artwork
+- Covers from last.fm (animated covers are frozen to a still frame) or from your music app, including custom artwork. When last.fm has no cover for a collaboration, scrap uses the first artist's album cover
 - Up to two buttons: Apple Music, Spotify, song.link, or the last.fm track, artist or album page
 - Choose whether to hide your activity or keep it when music is paused
 - Use the same settings everywhere or separate settings for Apple Music, Spotify and [untitled], or hide your activity for a service entirely
@@ -103,7 +103,7 @@ To scrobble Spotify, enable it in **Preferences → Services**. Spotify is off b
 
 To scrobble [untitled], enable it in **Preferences → Services** and allow scrap in **System Settings > Privacy & Security > Accessibility** when prompted. scrap uses the [untitled] project name as the last.fm album name. [untitled] is off by default.
 
-To scrobble music in Safari, open Safari → Settings → Extensions, turn on **scrap**, and allow it on soundcloud.com, music.youtube.com, youtube.com, open.spotify.com and music.apple.com. Choose sites in **Settings → Safari Scrobbling**. Spotify is off by default because Spotify's own last.fm connection already scrobbles its web player. Turn Safari scrobbling off or on from scrap's button in the Safari toolbar, or right-click the menu bar icon → **Safari Scrobbling**. The current build isn't signed, so first choose **Safari → Settings → Advanced → Show features for web developers**, then turn on **Settings → Developer → Allow unsigned extensions**. Safari turns that setting off each time it quits. YouTube scrobbles auto-generated songs and videos from Official Artist Channels as they are, and other videos only when the title reads "Artist - Title" (turn on **Scrobble any video anyway** to scrobble every video); on SoundCloud, scrap takes the artist from titles written as "Artist - Title" and otherwise uses the uploader's name.
+To scrobble music in Safari, open Safari → Settings → Extensions, turn on **scrap**, and allow it on soundcloud.com, music.youtube.com, youtube.com, open.spotify.com, music.apple.com and untitled.stream. Choose sites in **Settings → Safari Scrobbling**. Spotify is off by default because Spotify's own last.fm connection already scrobbles its web player. Turn Safari scrobbling off or on from scrap's button in the Safari toolbar, or right-click the menu bar icon → **Safari Scrobbling**. The current build isn't signed, so first choose **Safari → Settings → Advanced → Show features for web developers**, then turn on **Settings → Developer → Allow unsigned extensions**. Safari turns that setting off each time it quits. YouTube scrobbles auto-generated songs and videos from Official Artist Channels as they are, and other videos only when the title reads "Artist - Title" (turn on **Scrobble any video anyway** to scrobble every video); on SoundCloud, scrap takes the artist from titles written as "Artist - Title" and otherwise uses the uploader's name.
 
 To show your listening activity on Discord, turn it on in **Preferences → Discord** (or right-click the menu bar icon → **Discord Rich Presence**) and keep the Discord desktop app open. Buttons only appear to other people, not on your own profile.
 
@@ -141,7 +141,7 @@ SPOTIFY_CLIENT_SECRET=your_spotify_client_secret
 
    `DISCORD_APPLICATION_ID` is only needed for Discord Rich Presence. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications) and copy its **Application ID**. The application's name is shown on Discord as the "Listening to …" heading of your activity, so name it what you want people to see (for example "Apple Music"). Without it, scrap works normally and the Discord tab says it isn't set up.
 
-   `DISCORD_APPLICATION_ID_SPOTIFY`, `DISCORD_APPLICATION_ID_UNTITLED`, `DISCORD_APPLICATION_ID_SOUNDCLOUD` and `DISCORD_APPLICATION_ID_YOUTUBE_MUSIC` are optional. YouTube uses the YouTube Music ID, Spotify on the web uses the Spotify ID and Apple Music on the web uses `DISCORD_APPLICATION_ID`. Set them to separate Discord applications (for example named "Spotify" and "[untitled]") so your activity says what you're actually listening on. Music from a service without its own ID uses `DISCORD_APPLICATION_ID`.
+   `DISCORD_APPLICATION_ID_SPOTIFY`, `DISCORD_APPLICATION_ID_UNTITLED`, `DISCORD_APPLICATION_ID_SOUNDCLOUD` and `DISCORD_APPLICATION_ID_YOUTUBE_MUSIC` are optional. YouTube uses the YouTube Music ID, Spotify on the web uses the Spotify ID, untitled.stream uses the [untitled] ID and Apple Music on the web uses `DISCORD_APPLICATION_ID`. Set them to separate Discord applications (for example named "Spotify" and "[untitled]") so your activity says what you're actually listening on. Music from a service without its own ID uses `DISCORD_APPLICATION_ID`.
 
    `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` are only needed for artist images. Create an app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) with the **Web API** enabled and copy its **Client ID** and **Client secret**. Images are saved on your Mac for up to 24 hours. Without them, artists show a placeholder.
 

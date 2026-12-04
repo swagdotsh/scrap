@@ -27,6 +27,19 @@ struct BrowserPlaybackTests {
         #expect(BrowserPlayback(message: ["service": "soundCloud", "title": "A", "artist": " "]) == nil)
     }
 
+    @Test func everyExtensionServiceIsABrowserService() {
+        let services = BrowserPlayback.services.compactMap(PlaybackService.init(rawValue:))
+        #expect(services.count == BrowserPlayback.services.count)
+        #expect(Set(services) == Set(PlaybackService.browserServices))
+    }
+
+    @Test func untitledStreamPlaybackIsAccepted() throws {
+        let playback = try #require(BrowserPlayback(message: ["service": "untitledWeb", "title": "A", "artist": "B", "isPlaying": true]))
+        let service = try #require(PlaybackService(rawValue: playback.service))
+        #expect(service.isBrowser)
+        #expect(service.iconName == "ServiceUntitled")
+    }
+
     @Test func missingDurationAndInsecureArtworkAreDropped() throws {
         let playback = try #require(BrowserPlayback(message: [
             "service": "soundCloud", "title": "A", "artist": "B", "duration": NSNumber(value: 0),

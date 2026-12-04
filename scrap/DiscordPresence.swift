@@ -224,7 +224,7 @@ struct DiscordActivity: Equatable {
             activity.start = startedAt
             if let duration = track.duration, duration > 0 { activity.end = startedAt.addingTimeInterval(duration) }
         }
-        guard info.source != .untitled else { return activity }
+        guard info.source != .untitled, info.source != .untitledWeb else { return activity }
         var used = Set<URL>()
         for (kind, label) in [(settings.button1, settings.button1Label), (settings.button2, settings.button2Label)] {
             guard let url = buttonURL(kind, info: info) ?? (kind == .songLink ? track.trackURL : nil),
@@ -284,7 +284,8 @@ final class DiscordPresence: ObservableObject {
                                               .soundCloud: configuration.discordSoundCloudApplicationID.filter(\.isNumber),
                                               .youTubeMusic: configuration.discordYouTubeMusicApplicationID.filter(\.isNumber),
                                               .youTube: configuration.discordYouTubeMusicApplicationID.filter(\.isNumber),
-                                              .spotifyWeb: configuration.discordSpotifyApplicationID.filter(\.isNumber)]
+                                              .spotifyWeb: configuration.discordSpotifyApplicationID.filter(\.isNumber),
+                                              .untitledWeb: configuration.discordUntitledApplicationID.filter(\.isNumber)]
         return ids.filter { !$0.value.isEmpty }
     }()
 
@@ -539,6 +540,9 @@ final class DiscordPresence: ObservableObject {
                 var cover: URL?
                 if useMusicApp { cover = await self.musicAppCoverURL(source: source, trackID: trackID) }
                 if cover == nil, !Task.isCancelled { cover = await self.coverURL(for: track) }
+                if cover == nil, !useMusicApp, source?.isBrowser == true, !Task.isCancelled {
+                    cover = await self.musicAppCoverURL(source: source, trackID: trackID)
+                }
                 guard let cover, !Task.isCancelled else { return }
                 self.coverCache[coverKey] = cover
                 if self.trackKey == key { self.info?.coverURL = cover; self.tick() }
@@ -557,7 +561,8 @@ final class DiscordPresence: ObservableObject {
     }
 
     private func coverKey(_ track: PlayingTrack, key: String) -> String {
-        settings.coverSource == .musicApp ? "app\u{1F}" + key : Self.albumKey(track)
+        if settings.coverSource == .musicApp { return "app\u{1F}" + key }
+        return track.album.isEmpty ? "track\u{1F}" + key : Self.albumKey(track)
     }
 
     private func musicAppCoverURL(source: PlaybackService?, trackID: String?) async -> URL? {
@@ -569,7 +574,7 @@ final class DiscordPresence: ObservableObject {
             guard result?.atIndex(1)?.stringValue == trackID, let raw = result?.atIndex(2)?.stringValue,
                   let url = URL(string: raw), url.scheme == "https" else { return nil }
             return url
-        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb:
+        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb, .untitledWeb:
             return BrowserPlaybackStore.load().first { $0.service == source?.rawValue && $0.id == trackID }?.artworkURL
         case .appleMusic:
             guard let trackID, let raw = LocalArtwork.appleMusicData(trackID: trackID),
@@ -640,16 +645,10 @@ final class DiscordPresence: ObservableObject {
     }
 
     private func coverURL(for track: PlayingTrack) async -> URL? {
-        var candidates: [URL] = []
-        if !track.album.isEmpty,
-           let json = try? await client.request(["method": "album.getInfo", "artist": track.artist, "album": track.album]),
-           let album = json["album"] as? [String: Any] {
-            candidates = ArtworkCandidates.urls(album["image"])
-        }
-        if candidates.isEmpty,
-           let json = try? await client.request(["method": "track.getInfo", "artist": track.artist, "track": track.title]),
-           let album = (json["track"] as? [String: Any])?["album"] as? [String: Any] {
-            candidates = ArtworkCandidates.urls(album["image"])
+        var candidates = await coverCandidates(artist: track.artist, track: track)
+        if candidates.isEmpty, !Task.isCancelled,
+           let lead = Self.leadArtist(of: track.artist) {
+            candidates = await coverCandidates(artist: lead, track: track)
         }
         var checked = Set<String>()
         var animated: URL?
@@ -664,6 +663,28 @@ final class DiscordPresence: ObservableObject {
             return frozen
         }
         return animated ?? candidates.first
+    }
+
+    private func coverCandidates(artist: String, track: PlayingTrack) async -> [URL] {
+        if !track.album.isEmpty,
+           let json = try? await client.request(["method": "album.getInfo", "artist": artist, "album": track.album]),
+           let album = json["album"] as? [String: Any] {
+            let candidates = ArtworkCandidates.urls(album["image"])
+            if !candidates.isEmpty { return candidates }
+        }
+        guard !Task.isCancelled,
+              let json = try? await client.request(["method": "track.getInfo", "artist": artist, "track": track.title]),
+              let album = (json["track"] as? [String: Any])?["album"] as? [String: Any] else { return [] }
+        return ArtworkCandidates.urls(album["image"])
+    }
+
+    nonisolated static func leadArtist(of artist: String, preservedArtistNames: String? = nil,
+                                       sharedNames: [String] = PreservedArtistList.names) -> String? {
+        let preserved = preservedArtistNames ?? UserDefaults.standard.string(forKey: "preservedArtistNames") ?? LastFMClient.defaultPreservedArtistNames
+        let credited = LastFMClient.creditedArtists(in: artist, preservedArtistNames: preserved, sharedNames: sharedNames)
+        guard credited.count > 1, let lead = credited.first,
+              lead.caseInsensitiveCompare(artist) != .orderedSame else { return nil }
+        return lead
     }
 
     private static func fetchImage(_ url: URL) async -> Data? {

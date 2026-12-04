@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "scrap",
-    "description": "Scrobbles what you play on SoundCloud, YouTube Music, YouTube, Spotify and Apple Music in Safari to last.fm through scrap.",
+    "description": "Scrobbles what you play on SoundCloud, YouTube Music, YouTube, Spotify, Apple Music and untitled.stream in Safari to last.fm through scrap.",
     "version": "2.0",
     "icons": {
         "48": "icon-48.png",
@@ -25,7 +25,9 @@
                 "https://www.youtube.com/*",
                 "https://open.spotify.com/*",
                 "https://music.apple.com/*",
-                "https://beta.music.apple.com/*"
+                "https://beta.music.apple.com/*",
+                "https://untitled.stream/*",
+                "https://www.untitled.stream/*"
             ],
             "js": [
                 "content.js"
@@ -58,7 +60,9 @@
                 "https://www.youtube.com/*",
                 "https://open.spotify.com/*",
                 "https://music.apple.com/*",
-                "https://beta.music.apple.com/*"
+                "https://beta.music.apple.com/*",
+                "https://untitled.stream/*",
+                "https://www.untitled.stream/*"
             ]
         }
     ],
@@ -69,6 +73,8 @@
         "https://www.youtube.com/*",
         "https://open.spotify.com/*",
         "https://music.apple.com/*",
-        "https://beta.music.apple.com/*"
+        "https://beta.music.apple.com/*",
+        "https://untitled.stream/*",
+        "https://www.untitled.stream/*"
     ]
 }

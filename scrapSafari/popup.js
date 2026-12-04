@@ -3,7 +3,8 @@ const names = {
     youTubeMusic: "YouTube Music",
     youTube: "YouTube",
     spotifyWeb: "Spotify",
-    appleMusicWeb: "Apple Music"
+    appleMusicWeb: "Apple Music",
+    untitledWeb: "[untitled]"
 };
 const toggle = document.getElementById("enabled");
 const status = document.getElementById("status");

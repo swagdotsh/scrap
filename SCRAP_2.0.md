@@ -1,6 +1,6 @@
 # scrap 2.0 for Mac
 
-Everything added in scrap 2.0 (PR #14, merged into `main` as `d9b3206`, plus a follow-up PR). The app, widget and [untitled] helper are versioned 2.0.
+Everything added in scrap 2.0 (PR #14, merged into `main` as `d9b3206`, a follow-up PR, and the `artist-tabs` branch). The app, widget, [untitled] helper and Safari extension are versioned 2.0.
 
 ---
 
@@ -167,6 +167,137 @@ When the song is playing in Apple Music on this Mac, the cover in Now Playing an
 
 ---
 
+# Safari scrobbling extension
+
+scrap now includes a Safari extension that scrobbles music played on the web.
+
+## Supported sites
+
+| Site | Service in scrap | On by default |
+| --- | --- | --- |
+| soundcloud.com | SoundCloud | Yes |
+| music.youtube.com | YouTube Music | Yes |
+| youtube.com | YouTube | Yes |
+| open.spotify.com | Spotify (web) | No, because Spotify's own last.fm connection already scrobbles its web player |
+| music.apple.com | Apple Music (web) | Yes |
+| untitled.stream | [untitled] (web) | Yes |
+
+## Setup
+
+1. Open Safari → Settings → Extensions, turn on **scrap**, and allow it on the sites above.
+2. Choose which sites to scrobble in scrap's new **Settings → Safari Scrobbling** tab.
+
+The current build isn't signed. Before the extension shows up, choose **Safari → Settings → Advanced → Show features for web developers**, then turn on **Settings → Developer → Allow unsigned extensions**. Safari turns that setting off each time it quits.
+
+## Turning it on and off
+
+- scrap's button in the Safari toolbar
+- Right-click the menu bar icon → **Safari Scrobbling**
+- **Settings → Safari Scrobbling**
+
+## What gets scrobbled
+
+- **YouTube:** auto-generated songs and videos from Official Artist Channels are scrobbled with the channel as the artist. Other videos are only scrobbled when the title reads "Artist - Title". Turn on **Scrobble any video anyway** to scrobble every video. Tags like (Official Video) and (Lyrics) are removed from titles.
+- **SoundCloud:** the artist comes from titles written as "Artist - Title". Otherwise scrap uses the uploader's name.
+- **untitled.stream:** title, artist, album and cover come from what the site reports to Safari's media controls.
+- Browser tracks show up in Now Playing and on Discord like any other service. With Discord's "Music app (your artwork)" cover option, Discord shows the cover from the site.
+
+## Discord
+
+- Two new optional `.env` keys: `DISCORD_APPLICATION_ID_SOUNDCLOUD` and `DISCORD_APPLICATION_ID_YOUTUBE_MUSIC`.
+- YouTube uses the YouTube Music ID, Spotify on the web uses the Spotify ID, untitled.stream uses `DISCORD_APPLICATION_ID_UNTITLED`, and Apple Music on the web uses `DISCORD_APPLICATION_ID`.
+- Song.link and Spotify buttons work for Spotify on the web too.
+- untitled.stream shows on Discord like the [untitled] app, with no buttons.
+
+---
+
+# Collaborations
+
+Credits like "Drake, Future & Molly Santana" are split into separate artists in several places. The splitting rules are the same ones **Use primary artist** uses, so preserved names stay whole.
+
+## Per-artist tabs under "About"
+
+Collaborations get a switcher above the About section:
+
+- **All artists** shows the combined credit.
+- Each artist's tab shows that artist's own bio, play count, top albums and tracks, tags and similar artists. They're loaded the first time you open the tab.
+- When last.fm has no bio for the combined credit, scrap opens on the first artist's tab.
+- Long "About *artist*" headings now wrap left-aligned instead of centered.
+
+## Artist photo collages
+
+A collaboration's artist photo is a collage of each credited artist's photo, in credit order. It's still a square, so it fits everywhere an artist photo appears: About, artist pages, Profile charts, the chart gallery and Reports.
+
+| Artists | Photos per column, left to right |
+| --- | --- |
+| 1 | 1 |
+| 2 | 1 · 1 |
+| 3 | 1 · 2 |
+| 4 | 2 · 2 |
+| 5 | 1 · 2 · 2 |
+| 6 | 2 · 2 · 2 |
+| 7 | 2 · 2 · 3 |
+| 8 | 2 · 3 · 3 |
+| 9 | 3 · 3 · 3 |
+
+```
+ 2 artists      3 artists      4 artists      5 artists
+┌────┬────┐    ┌────┬────┐    ┌────┬────┐    ┌───┬───┬───┐
+│    │    │    │    │ 2  │    │ 1  │ 3  │    │   │ 2 │ 4 │
+│ 1  │ 2  │    │ 1  ├────┤    ├────┼────┤    │ 1 ├───┼───┤
+│    │    │    │    │ 3  │    │ 2  │ 4  │    │   │ 3 │ 5 │
+└────┴────┘    └────┴────┘    └────┴────┘    └───┴───┴───┘
+```
+
+- Up to 9 artists are shown. There are `ceil(sqrt(count))` columns, and earlier columns get fewer photos, so the lead artists get the biggest tiles.
+- Each photo is cropped to fill its tile. Tiles are separated by a thin gap that scales with the image.
+- Artists without a Spotify photo are skipped, and the layout uses the photos that were found. If none are found, scrap looks up the combined credit as one name.
+- Photos load in parallel. Spotify lookups are limited to about 1 per second, so a big collaboration can take a few seconds to fill in the first time. After that the photos come from the 24-hour cache.
+
+## Shared preserved artist list
+
+Established bands and duos with "&" or commas in their names (like "Earth, Wind & Fire", "Tyler, The Creator" or "Simon & Garfunkel") stay whole instead of being split.
+
+- The list ships with the app in `scrap/PreservedArtists.txt` (488 names). scrap checks GitHub for a new version once a week and keeps a copy on your Mac for offline use. It only downloads the file again when it has changed (using an ETag).
+- **Settings → General** shows how many names are on the list and when it was last checked, with **Check for updates now** and **View the list**.
+- Your own names (**Your own artist names to keep intact**) are always available now, not only when **Use primary artist** is on. They're used together with the shared list; when several names match, the longest one wins.
+- Suggestions for the shared list are welcome as pull requests.
+
+## Discord covers for collaborations
+
+When last.fm receives a collaboration from Apple Music, the album is often filed under the combined credit, which has no cover. For example, "Solar Eclipse" by "Drake & Don Toliver" has none, but "Solar Eclipse" by "Drake" does.
+
+- If neither `album.getInfo` nor `track.getInfo` has a cover for the combined credit, scrap repeats both with the first credited artist and uses that cover.
+- The cover is cached under the original credit, so the next play doesn't repeat the lookups.
+- This also applies when the cover source is "Music app (your artwork)" and the app has no artwork.
+
+---
+
+# Now Playing: service icons
+
+"Now playing from …" shows the service's logo before its name, e.g. "Now playing from [note] Apple Music". The icons are single-color template SVGs, so they follow the text color in light and dark mode.
+
+| Service | Icon |
+| --- | --- |
+| Apple Music, Apple Music (web) | The note from the Apple Music logo |
+| Spotify, Spotify (web) | Spotify logo |
+| SoundCloud | SoundCloud logo |
+| YouTube | YouTube logo |
+| YouTube Music | YouTube Music logo |
+| [untitled] | CD |
+| Another scrobbler | last.fm logo |
+
+The brand icons come from [Simple Icons](https://simpleicons.org) (CC0). The CD was drawn for scrap. The asset names are `ServiceAppleMusic`, `ServiceSpotify`, `ServiceSoundCloud`, `ServiceYouTube`, `ServiceYouTubeMusic` and `ServiceUntitled`, and `PlaybackService.iconName` picks the right one.
+
+---
+
+# Menu bar
+
+- The menu bar window now always stays fully on screen, even when the icon sits near the edge of the screen.
+- Right-click the menu bar icon to turn **Safari Scrobbling** on or off.
+
+---
+
 # Settings
 
 ## Support development
@@ -187,17 +318,29 @@ The last.fm logo was traced from a PNG into an SVG (a single path, matching the 
 | --- | --- |
 | `scrap/MusicPage.swift` | **New.** `MusicItem` (last.fm URL ⇄ artist/album/track/tag), API loaders, the `.musicPages(client:)` modifier, the page window with back navigation and share button, the page view, the description sheet and the monthly chart. |
 | `scrap/ProfileCharts.swift` | New chart periods (including Last 24 hours), custom-range charts, shared `chartEntries` helper, `libraryCount`, album artwork lookup. |
-| `scrap/ContentView.swift` | `.musicPages` on the main window, join date, "last.fm and You", local covers, bigger metadata line, new wording. |
+| `scrap/ContentView.swift` | `.musicPages` on the main window, join date, "last.fm and You", local covers, bigger metadata line, new wording, per-artist tabs, service icons. |
 | `scrap/ChartGallery.swift` | `.musicPages` on the gallery, album cover lookup. |
-| `scrap/ListeningDetails.swift` | Library counts on the profile, deduped top albums with cover lookup. |
+| `scrap/ListeningDetails.swift` | Library counts on the profile, deduped top albums with cover lookup, `artistDetails(for:)` for per-artist tabs. |
 | `scrap/ArtistDetails.swift` | `distinctAlbums` filter. |
 | `scrap/AlbumArtwork.swift` | `LocalArtwork`, which reads covers from the Music app. |
 | `scrap/AppConfiguration.swift` | The two new Discord ID keys. |
-| `scrap/DiscordPresence.swift` | Per-service app IDs, reconnecting on switch, per-app names. |
+| `scrap/DiscordPresence.swift` | Per-service app IDs (including browser services), reconnecting on switch, per-app names, browser covers, lead-artist cover fallback. |
 | `scrap/DiscordSettingsView.swift` | Preview uses the selected service's app name. |
 | `scrapTests/MusicPageTests.swift` | **New.** Link parsing, tag links, chart scale and album dedupe tests. |
-| `scrapTests/DiscordPresenceTests.swift` | App ID fallback test. |
-| `scrap/DesktopControls.swift` | Ko-fi button in General settings. |
+| `scrapTests/DiscordPresenceTests.swift` | App ID fallback and lead-artist cover tests. |
+| `scrap/DesktopControls.swift` | Ko-fi button and shared preserved list in General settings, Safari Scrobbling tab and menu item, popover stays on screen. |
 | `scrap/Assets.xcassets` | `KofiButton`, `LastFMLogo` and `LastFMLogoWhite` images. |
-| `scrap.xcodeproj/project.pbxproj` | Version 2.0. |
+| `scrapSafari/` | **New.** The Safari web extension: manifest, content and page scripts, background script, toolbar popup, icons and native message handler. |
+| `Shared/BrowserPlayback.swift` | **New.** Playback state shared between the extension and the app. |
+| `scrap/SafariExtensionStatus.swift` | **New.** Settings → Safari Scrobbling, extension status and on/off switch. |
+| `scrap/NowPlayingListener.swift` | Browser services, `PlaybackService.iconName`. |
+| `scrap/PreservedArtistList.swift` | **New.** Bundled list, weekly GitHub check, offline copy. |
+| `scrap/PreservedArtists.txt` | **New.** The shared preserved artist list. |
+| `scrap/LastFMClient.swift` | `creditedArtists`; primary-artist splitting uses the shared list. |
+| `scrap/ArtistPortrait.swift` | Collage photos for up to 9 credited artists. |
+| `scrap/Assets.xcassets` | `Service…` icons for the Now playing line. |
+| `scrapTests/BrowserPlaybackTests.swift` | **New.** Browser playback tests. |
+| `scrapTests/scrapTests.swift` | Preserved list and collage layout tests. |
+| `.github/workflows/release-macos.yml` | Writes `.env` from the `APP_ENV` secret for release builds. |
+| `scrap.xcodeproj/project.pbxproj` | Version 2.0, Safari extension target. |
 | `README.md` | Documents the new Discord keys. |

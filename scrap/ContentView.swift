@@ -153,9 +153,14 @@ struct ContentView: View {
         .musicPages(client: client)
         .background(isMenuBar ? Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : min(1, max(0.5, menuBarBackgroundOpacity))) : .clear)
         .task(id: "local-cover-\(listener.source?.rawValue ?? "")-\(listener.trackID ?? "")-\(listener.track?.title ?? "")") {
-            guard listener.source == .appleMusic, let trackID = listener.trackID else { localCover = nil; return }
+            guard let source = listener.source, source == .appleMusic || source.isBrowser else { localCover = nil; return }
             if localCover != nil { localCover = nil }
-            localCover = LocalArtwork.appleMusicCover(trackID: trackID)
+            if source.isBrowser {
+                let cover = await LocalArtwork.browserCover(service: source, trackID: listener.trackID)
+                if !Task.isCancelled { localCover = cover }
+            } else if let trackID = listener.trackID {
+                localCover = LocalArtwork.appleMusicCover(trackID: trackID)
+            }
         }
         .task(id: "love-\(detailTaskID)") {
             guard let track = shownTrack?.track else { return }
@@ -265,16 +270,28 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 10) {
         if shownTrack?.isRemote == true {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Now playing from another scrobbler")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text("Now playing from")
+                    Image("LastFMLogo").resizable().scaledToFit().frame(width: 16, height: 16).padding(.vertical, -2)
+                        .accessibilityHidden(true)
+                    Text("another scrobbler")
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
                 Text("Reported from last.fm. This isn't coming from scrap.")
                     .font(.caption).foregroundStyle(.tertiary)
             }
         } else if let source = listener.source {
-            Text("Now playing from \(source.name)")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                Text("Now playing from")
+                Image(source.iconName).resizable().scaledToFit().frame(width: 12, height: 12)
+                    .accessibilityHidden(true)
+                Text(source.name)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
         HStack(alignment: .top, spacing: 20) {
             Group {
@@ -457,13 +474,13 @@ struct ContentView: View {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 10) {
                     if let url = details.url {
-                        Link("About \(name)", destination: url).font(.headline)
+                        Link(destination: url) { Text("About \(name)").multilineTextAlignment(.leading) }.font(.headline)
                     } else {
-                        Text("About \(name)").font(.headline)
+                        Text("About \(name)").font(.headline).multilineTextAlignment(.leading)
                     }
                     if !details.biography.isEmpty {
                         ArtistBiography(name: name, text: details.biography)
-                        Link("More about \(name)", destination: MusicItem.artist(name).url).font(.caption)
+                        Link(destination: MusicItem.artist(name).url) { Text("More about \(name)").multilineTextAlignment(.leading) }.font(.caption)
                     } else {
                         ArtistPortrait(name: name, size: 72)
                         Text("No biography available.").font(.caption).foregroundStyle(.secondary)

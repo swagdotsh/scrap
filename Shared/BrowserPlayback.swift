@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct BrowserPlayback: Codable, Equatable {
-    static let services = ["soundCloud", "youTubeMusic", "youTube", "spotifyWeb", "appleMusicWeb"]
+    static let services = ["soundCloud", "youTubeMusic", "youTube", "spotifyWeb", "appleMusicWeb", "untitledWeb"]
 
     let service: String
     let title: String
