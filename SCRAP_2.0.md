@@ -180,6 +180,7 @@ scrap now includes a Safari extension that scrobbles music played on the web.
 | youtube.com | YouTube | Yes |
 | open.spotify.com | Spotify (web) | No, because Spotify's own last.fm connection already scrobbles its web player |
 | music.apple.com | Apple Music (web) | Yes |
+| untitled.stream | [untitled] (web) | Yes |
 
 ## Setup
 
@@ -198,13 +199,15 @@ The current build isn't signed. Before the extension shows up, choose **Safari â
 
 - **YouTube:** auto-generated songs and videos from Official Artist Channels are scrobbled with the channel as the artist. Other videos are only scrobbled when the title reads "Artist - Title". Turn on **Scrobble any video anyway** to scrobble every video. Tags like (Official Video) and (Lyrics) are removed from titles.
 - **SoundCloud:** the artist comes from titles written as "Artist - Title". Otherwise scrap uses the uploader's name.
+- **untitled.stream:** title, artist, album and cover come from what the site reports to Safari's media controls.
 - Browser tracks show up in Now Playing and on Discord like any other service. With Discord's "Music app (your artwork)" cover option, Discord shows the cover from the site.
 
 ## Discord
 
 - Two new optional `.env` keys: `DISCORD_APPLICATION_ID_SOUNDCLOUD` and `DISCORD_APPLICATION_ID_YOUTUBE_MUSIC`.
-- YouTube uses the YouTube Music ID, Spotify on the web uses the Spotify ID, and Apple Music on the web uses `DISCORD_APPLICATION_ID`.
+- YouTube uses the YouTube Music ID, Spotify on the web uses the Spotify ID, untitled.stream uses `DISCORD_APPLICATION_ID_UNTITLED`, and Apple Music on the web uses `DISCORD_APPLICATION_ID`.
 - Song.link and Spotify buttons work for Spotify on the web too.
+- untitled.stream shows on Discord like the [untitled] app, with no buttons.
 
 ---
 

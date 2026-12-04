@@ -138,7 +138,7 @@ private struct DiscordSettingsPane: View {
                             }
                             .fixedSize()
                             if coverSource == .musicApp {
-                                Text("Uses the artwork in Apple Music or Spotify, including custom covers, and the cover or thumbnail shown in Safari for SoundCloud, YouTube and the other web players. Discord can only show covers from a web link, so Apple Music artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Falls back to last.fm when a song has no artwork.")
+                                Text("Uses the artwork in Apple Music or Spotify, including custom covers, and the cover or thumbnail shown in Safari for SoundCloud, YouTube, untitled.stream and the other web players. Discord can only show covers from a web link, so Apple Music artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Falls back to last.fm when a song has no artwork.")
                                     .font(.caption).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -155,7 +155,7 @@ private struct DiscordSettingsPane: View {
                     Text("Buttons").font(.headline)
                     buttonRow("First button", kind: $button1, label: $button1Label)
                     buttonRow("Second button", kind: $button2, label: $button2Label)
-                    Text("Discord doesn't show buttons on your own profile, only to other people. Spotify opens the exact song when it's playing in Spotify, and a Spotify search otherwise. Apple Music is left out when the song isn't in Apple's catalog, and song.link falls back to last.fm. [untitled] projects never show buttons.")
+                    Text("Discord doesn't show buttons on your own profile, only to other people. Spotify opens the exact song when it's playing in Spotify, and a Spotify search otherwise. Apple Music is left out when the song isn't in Apple's catalog, and song.link falls back to last.fm. [untitled] projects never show buttons, in the app or on untitled.stream.")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
         }

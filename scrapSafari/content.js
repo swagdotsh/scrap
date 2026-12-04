@@ -215,18 +215,26 @@
         };
     }
 
-    function appleMusicWeb() {
+    function mediaSessionPlayer(service, media) {
         const metadata = session();
         if (!metadata?.title || !metadata.artist) return null;
-        const media = document.querySelector("audio#apple-music-player") || document.querySelector("audio, video");
         return {
-            service: "appleMusicWeb", title: metadata.title, artist: metadata.artist, album: metadata.album || "",
+            service, title: metadata.title, artist: metadata.artist, album: metadata.album || "",
             duration: number(media?.duration),
             position: Number.isFinite(media?.currentTime) ? media.currentTime : 0,
             isPlaying: mediaState(media, metadata),
             id: null,
             artwork: artworkURL(metadata)
         };
+    }
+
+    function appleMusicWeb() {
+        return mediaSessionPlayer("appleMusicWeb", document.querySelector("audio#apple-music-player") || document.querySelector("audio, video"));
+    }
+
+    function untitledWeb() {
+        const media = [...document.querySelectorAll("audio, video")].find((element) => !element.paused) || document.querySelector("audio, video");
+        return mediaSessionPlayer("untitledWeb", media);
     }
 
     const readers = {
@@ -236,7 +244,9 @@
         "www.youtube.com": youTube,
         "open.spotify.com": spotifyWeb,
         "music.apple.com": appleMusicWeb,
-        "beta.music.apple.com": appleMusicWeb
+        "beta.music.apple.com": appleMusicWeb,
+        "untitled.stream": untitledWeb,
+        "www.untitled.stream": untitledWeb
     };
 
     function read() {

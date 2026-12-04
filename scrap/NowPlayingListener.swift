@@ -11,17 +11,18 @@ enum PlaybackService: String, CaseIterable {
     case youTube
     case spotifyWeb
     case appleMusicWeb
+    case untitledWeb
 
     var bundleID: String {
         switch self {
         case .appleMusic: "com.apple.Music"
         case .spotify: "com.spotify.client"
         case .untitled: "com.untitledinbrackets.untitled-macos"
-        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb: "com.apple.Safari"
+        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb, .untitledWeb: "com.apple.Safari"
         }
     }
 
-    static let browserServices: [PlaybackService] = [.soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb]
+    static let browserServices: [PlaybackService] = [.soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb, .untitledWeb]
 
     var isBrowser: Bool { Self.browserServices.contains(self) }
 
@@ -35,6 +36,7 @@ enum PlaybackService: String, CaseIterable {
         case .youTube: "YouTube"
         case .spotifyWeb: "Spotify (web)"
         case .appleMusicWeb: "Apple Music (web)"
+        case .untitledWeb: "[untitled] (web)"
         }
     }
 
@@ -42,7 +44,7 @@ enum PlaybackService: String, CaseIterable {
         switch self {
         case .appleMusic, .appleMusicWeb: "ServiceAppleMusic"
         case .spotify, .spotifyWeb: "ServiceSpotify"
-        case .untitled: "ServiceUntitled"
+        case .untitled, .untitledWeb: "ServiceUntitled"
         case .soundCloud: "ServiceSoundCloud"
         case .youTubeMusic: "ServiceYouTubeMusic"
         case .youTube: "ServiceYouTube"
@@ -59,6 +61,7 @@ enum PlaybackService: String, CaseIterable {
         case .youTube: UserDefaults.standard.object(forKey: "scrobbleYouTube") as? Bool ?? true
         case .spotifyWeb: UserDefaults.standard.bool(forKey: "scrobbleSpotifyWeb")
         case .appleMusicWeb: UserDefaults.standard.object(forKey: "scrobbleAppleMusicWeb") as? Bool ?? true
+        case .untitledWeb: UserDefaults.standard.object(forKey: "scrobbleUntitledWeb") as? Bool ?? true
         }
     }
 }
@@ -178,7 +181,7 @@ final class NowPlayingListener: ObservableObject {
                 return {player state as text, name of current track, artist of current track, album of current track, duration of current track, player position, id of current track}
             end tell
             """
-        case .untitled, .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb:
+        case .untitled, .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb, .untitledWeb:
             return (nil, nil)
         }
         var scriptError: NSDictionary?

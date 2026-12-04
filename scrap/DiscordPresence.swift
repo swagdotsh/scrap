@@ -224,7 +224,7 @@ struct DiscordActivity: Equatable {
             activity.start = startedAt
             if let duration = track.duration, duration > 0 { activity.end = startedAt.addingTimeInterval(duration) }
         }
-        guard info.source != .untitled else { return activity }
+        guard info.source != .untitled, info.source != .untitledWeb else { return activity }
         var used = Set<URL>()
         for (kind, label) in [(settings.button1, settings.button1Label), (settings.button2, settings.button2Label)] {
             guard let url = buttonURL(kind, info: info) ?? (kind == .songLink ? track.trackURL : nil),
@@ -284,7 +284,8 @@ final class DiscordPresence: ObservableObject {
                                               .soundCloud: configuration.discordSoundCloudApplicationID.filter(\.isNumber),
                                               .youTubeMusic: configuration.discordYouTubeMusicApplicationID.filter(\.isNumber),
                                               .youTube: configuration.discordYouTubeMusicApplicationID.filter(\.isNumber),
-                                              .spotifyWeb: configuration.discordSpotifyApplicationID.filter(\.isNumber)]
+                                              .spotifyWeb: configuration.discordSpotifyApplicationID.filter(\.isNumber),
+                                              .untitledWeb: configuration.discordUntitledApplicationID.filter(\.isNumber)]
         return ids.filter { !$0.value.isEmpty }
     }()
 
@@ -573,7 +574,7 @@ final class DiscordPresence: ObservableObject {
             guard result?.atIndex(1)?.stringValue == trackID, let raw = result?.atIndex(2)?.stringValue,
                   let url = URL(string: raw), url.scheme == "https" else { return nil }
             return url
-        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb:
+        case .soundCloud, .youTubeMusic, .youTube, .spotifyWeb, .appleMusicWeb, .untitledWeb:
             return BrowserPlaybackStore.load().first { $0.service == source?.rawValue && $0.id == trackID }?.artworkURL
         case .appleMusic:
             guard let trackID, let raw = LocalArtwork.appleMusicData(trackID: trackID),

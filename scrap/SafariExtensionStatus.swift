@@ -40,6 +40,7 @@ struct SafariScrobblingSettingsView: View {
     @AppStorage("scrobbleAnyYouTubeVideo") private var scrobbleAnyYouTubeVideo = false
     @AppStorage("scrobbleSpotifyWeb") private var scrobbleSpotifyWeb = false
     @AppStorage("scrobbleAppleMusicWeb") private var scrobbleAppleMusicWeb = true
+    @AppStorage("scrobbleUntitledWeb") private var scrobbleUntitledWeb = true
     @State private var enabled = BrowserPlaybackStore.isEnabled()
 
     var body: some View {
@@ -68,6 +69,7 @@ struct SafariScrobblingSettingsView: View {
                     .padding(.leading, 20)
                     Toggle("Spotify (open.spotify.com)", isOn: $scrobbleSpotifyWeb)
                     Toggle("Apple Music (music.apple.com)", isOn: $scrobbleAppleMusicWeb)
+                    Toggle("[untitled] (untitled.stream)", isOn: $scrobbleUntitledWeb)
                 }
                 .disabled(!enabled)
                 SafariExtensionStatusView(enabled: enabled)
@@ -76,7 +78,7 @@ struct SafariScrobblingSettingsView: View {
                     .font(.headline)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("1. In Safari, open Settings > Extensions and turn on scrap.")
-                    Text("2. Allow scrap on soundcloud.com, youtube.com, open.spotify.com and music.apple.com.")
+                    Text("2. Allow scrap on soundcloud.com, youtube.com, open.spotify.com, music.apple.com and untitled.stream.")
                     Text("3. Play something. Keep scrap running while you listen.")
                 }
                 .font(.callout)
