@@ -56,6 +56,28 @@
         return artwork[0]?.src || null;
     }
 
+    function backgroundImage(element) {
+        const match = (element && getComputedStyle(element).backgroundImage || "").match(/url\(["']?(https:\/\/[^"')]+)["']?\)/);
+        return match ? match[1] : null;
+    }
+
+    function soundCloudArtwork(badge) {
+        const url = backgroundImage(badge.querySelector(".playbackSoundBadge__avatar .image span, .playbackSoundBadge__avatar span[style*='background-image']"));
+        return url ? url.replace(/-t\d+x\d+(\.\w+)$/, "-t500x500$1") : null;
+    }
+
+    function youTubeMusicArtwork(bar) {
+        const src = bar.querySelector("img.image, .thumbnail-image-wrapper img")?.getAttribute("src") || "";
+        if (!src.startsWith("https://")) return null;
+        return src.replace(/=w\d+-h\d+[^/]*$/, "=w544-h544-l90-rj");
+    }
+
+    function youTubeArtwork(metadata, videoID) {
+        const session = artworkURL(metadata);
+        if (session && videoID && session.includes(videoID)) return session;
+        return videoID ? `https://i.ytimg.com/vi/${videoID}/hqdefault.jpg` : session;
+    }
+
     function splitArtist(title) {
         const match = title.match(/^(.+?)\s+[-–—]\s+(.+)$/);
         return match ? { artist: match[1].trim(), title: match[2].trim() } : null;
@@ -94,7 +116,7 @@
                 ?? clock(document.querySelector(".playbackTimeline__timePassed span[aria-hidden]")?.textContent) ?? 0,
             isPlaying: document.querySelector(".playControls__play")?.classList.contains("playing") ?? false,
             id: href ? new URL(href, location.origin).pathname : null,
-            artwork: artworkURL(metadata)
+            artwork: soundCloudArtwork(badge) || artworkURL(metadata)
         };
     }
 
@@ -115,7 +137,7 @@
             position: Number.isFinite(video.currentTime) ? video.currentTime : 0,
             isPlaying: !video.paused && !video.ended,
             id: new URLSearchParams(location.search).get("v"),
-            artwork: artworkURL(metadata)
+            artwork: artworkURL(metadata) || youTubeMusicArtwork(bar)
         };
     }
 
@@ -157,7 +179,7 @@
             position: Number.isFinite(video.currentTime) ? video.currentTime : 0,
             isPlaying: !video.paused && !video.ended,
             id: videoID,
-            artwork: artworkURL(metadata)
+            artwork: youTubeArtwork(metadata, videoID)
         };
         const track = type === "MUSIC_VIDEO_TYPE_ATV" || /\s-\sTopic$/.test(channel) ? artTrack(info?.description) : null;
         if (track) return { service: "youTube", ...track, ...timing };

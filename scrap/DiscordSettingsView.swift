@@ -138,7 +138,7 @@ private struct DiscordSettingsPane: View {
                             }
                             .fixedSize()
                             if coverSource == .musicApp {
-                                Text("Uses the artwork in Apple Music or Spotify, including custom covers. Discord can only show covers from a web link, so Apple Music artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Falls back to last.fm when a song has no artwork.")
+                                Text("Uses the artwork in Apple Music or Spotify, including custom covers, and the cover or thumbnail shown in Safari for SoundCloud, YouTube and the other web players. Discord can only show covers from a web link, so Apple Music artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Falls back to last.fm when a song has no artwork.")
                                     .font(.caption).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }

@@ -162,9 +162,32 @@ enum LocalArtwork {
     static func appleMusicCover(trackID: String) -> NSImage? {
         if let cached = cache[trackID] { return cached }
         guard let data = appleMusicData(trackID: trackID), let image = NSImage(data: data) else { return nil }
-        cache[trackID] = image
-        order.append(trackID)
-        if order.count > 8 { cache[order.removeFirst()] = nil }
+        remember(image, for: trackID)
         return image
+    }
+
+    static func browserCover(service: PlaybackService, trackID: String?) async -> NSImage? {
+        for attempt in 0..<6 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(1)) }
+            guard !Task.isCancelled else { return nil }
+            let playback = BrowserPlaybackStore.load().first { $0.service == service.rawValue && $0.id == trackID }
+            guard let url = playback?.artworkURL else { continue }
+            let key = url.absoluteString
+            if let cached = cache[key] { return cached }
+            var request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad)
+            request.timeoutInterval = 10
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200, !Task.isCancelled,
+                  let image = ArtworkCandidates.stillImage(data) else { return nil }
+            remember(image, for: key)
+            return image
+        }
+        return nil
+    }
+
+    private static func remember(_ image: NSImage, for key: String) {
+        cache[key] = image
+        order.append(key)
+        if order.count > 8 { cache[order.removeFirst()] = nil }
     }
 }

@@ -153,9 +153,14 @@ struct ContentView: View {
         .musicPages(client: client)
         .background(isMenuBar ? Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : min(1, max(0.5, menuBarBackgroundOpacity))) : .clear)
         .task(id: "local-cover-\(listener.source?.rawValue ?? "")-\(listener.trackID ?? "")-\(listener.track?.title ?? "")") {
-            guard listener.source == .appleMusic, let trackID = listener.trackID else { localCover = nil; return }
+            guard let source = listener.source, source == .appleMusic || source.isBrowser else { localCover = nil; return }
             if localCover != nil { localCover = nil }
-            localCover = LocalArtwork.appleMusicCover(trackID: trackID)
+            if source.isBrowser {
+                let cover = await LocalArtwork.browserCover(service: source, trackID: listener.trackID)
+                if !Task.isCancelled { localCover = cover }
+            } else if let trackID = listener.trackID {
+                localCover = LocalArtwork.appleMusicCover(trackID: trackID)
+            }
         }
         .task(id: "love-\(detailTaskID)") {
             guard let track = shownTrack?.track else { return }

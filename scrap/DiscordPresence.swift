@@ -539,6 +539,9 @@ final class DiscordPresence: ObservableObject {
                 var cover: URL?
                 if useMusicApp { cover = await self.musicAppCoverURL(source: source, trackID: trackID) }
                 if cover == nil, !Task.isCancelled { cover = await self.coverURL(for: track) }
+                if cover == nil, !useMusicApp, source?.isBrowser == true, !Task.isCancelled {
+                    cover = await self.musicAppCoverURL(source: source, trackID: trackID)
+                }
                 guard let cover, !Task.isCancelled else { return }
                 self.coverCache[coverKey] = cover
                 if self.trackKey == key { self.info?.coverURL = cover; self.tick() }
@@ -557,7 +560,8 @@ final class DiscordPresence: ObservableObject {
     }
 
     private func coverKey(_ track: PlayingTrack, key: String) -> String {
-        settings.coverSource == .musicApp ? "app\u{1F}" + key : Self.albumKey(track)
+        if settings.coverSource == .musicApp { return "app\u{1F}" + key }
+        return track.album.isEmpty ? "track\u{1F}" + key : Self.albumKey(track)
     }
 
     private func musicAppCoverURL(source: PlaybackService?, trackID: String?) async -> URL? {

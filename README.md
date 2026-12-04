@@ -42,7 +42,7 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 - See how many times you've scrobbled an artist or track
 - Artist biographies, tags & similar artists
 - Collaborations (like "Drake, Future & Molly Santana") get a switcher in the About section: **All artists** shows the combined credit, and each artist's tab shows their own bio, play count, top albums & tracks, tags and similar artists. When last.fm has no bio for the combined credit, scrap opens on the first artist's tab
-- Collaborations use the first artist's photo everywhere in scrap, falling back to the combined credit's photo. Splitting follows the same rules and preserved names as **Use primary artist**
+- Collaborations show a collage of up to 9 credited artists' photos everywhere in scrap (2 side by side; 3 as one on the left and two stacked on the right; more in up to 3 columns), falling back to the combined credit's photo. Splitting follows the same rules and preserved names as **Use primary artist**
 - Established bands and duos with "&" or commas in their names (like "Earth, Wind & Fire", "Tyler, The Creator" or "Simon & Garfunkel") stay whole, using a shared list of 400+ acts in [`scrap/PreservedArtists.txt`](scrap/PreservedArtists.txt). scrap checks it for changes on GitHub once a week and keeps a copy on your Mac for offline use. Add your own names in **Settings → General**; suggestions for the shared list are welcome as pull requests
 - Artist top albums & tracks
 - Album artwork and links to last.fm
@@ -65,7 +65,7 @@ An open-source native scrobbler for macOS. Requires macOS 14.6 (Sonoma) and abov
 - Show what you're listening to on your Discord profile while scrap and the Discord desktop app are open
 - Your status reads "Listening to *artist*" (or the track or app name), with the track, artist and album, the cover, and a live time bar
 - Customizable text for each line using `{title}`, `{artist}`, `{album}` and `{service}`, e.g. "by {artist}" or "on {album}"
-- Covers from last.fm (animated covers are frozen to a still frame) or from your music app, including custom artwork
+- Covers from last.fm (animated covers are frozen to a still frame) or from your music app, including custom artwork. When last.fm has no cover for a collaboration, scrap uses the first artist's album cover
 - Up to two buttons: Apple Music, Spotify, song.link, or the last.fm track, artist or album page
 - Choose whether to hide your activity or keep it when music is paused
 - Use the same settings everywhere or separate settings for Apple Music, Spotify and [untitled], or hide your activity for a service entirely
