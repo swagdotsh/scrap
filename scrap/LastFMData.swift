@@ -134,12 +134,14 @@ enum TrackArtworkCache {
 }
 
 enum ChartPeriod: String, CaseIterable, Identifiable {
-    case day = "24hours", week = "7day", month = "1month", sixMonths = "6month", thisYear, year = "12month", overall
+    case day = "24hours", thisWeek, week = "7day", thisMonth, month = "1month", sixMonths = "6month", thisYear, year = "12month", overall
     var id: String { rawValue }
     var title: String {
         switch self {
         case .day: "Last 24 hours"
+        case .thisWeek: "This week"
         case .week: "Last 7 days"
+        case .thisMonth: "This month"
         case .month: "Last 30 days"
         case .sixMonths: "Last 6 months"
         case .thisYear: String(Calendar.current.component(.year, from: .now))
@@ -153,6 +155,12 @@ enum ChartPeriod: String, CaseIterable, Identifiable {
         case .day:
             let now = Date().timeIntervalSince1970
             return Date(timeIntervalSince1970: (now / 60).rounded(.down) * 60 - 24 * 60 * 60)
+        // Calendar.autoupdatingCurrent follows the phone's region and its First Day of Week
+        // setting, so "This week" starts on Sunday or Monday like the rest of iOS.
+        case .thisWeek:
+            return Calendar.autoupdatingCurrent.dateInterval(of: .weekOfYear, for: .now)?.start
+        case .thisMonth:
+            return Calendar.autoupdatingCurrent.dateInterval(of: .month, for: .now)?.start
         case .thisYear:
             return Calendar.current.dateInterval(of: .year, for: .now)?.start
         default:

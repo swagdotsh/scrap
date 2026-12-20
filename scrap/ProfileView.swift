@@ -8,6 +8,8 @@ struct ProfileView: View {
     @State private var charts: [ChartKind: [ProfileChartEntry]] = [:]
     @State private var error: String?
     @State private var libraryCounts: [ChartKind: Int] = [:]
+    @State private var pace: PeriodPace?
+    @State private var paceFailed = false
 
     var body: some View {
         NavigationStack {
@@ -45,6 +47,10 @@ struct ProfileView: View {
                     }
                     .pickerStyle(.menu)
                     if let error { Text(error).foregroundStyle(.red) }
+                }
+
+                if period.paceComponent != nil {
+                    PeriodPaceSection(pace: pace?.period == period ? pace : nil, failed: paceFailed)
                 }
 
                 ForEach(ChartKind.allCases, id: \.self) { kind in
@@ -92,8 +98,13 @@ struct ProfileView: View {
                     Button("Done") { dismiss() }
                 }
             }
-            .refreshable { await load() }
+            .refreshable {
+                async let charts: Void = load()
+                await loadPace()
+                await charts
+            }
             .task(id: "\(lastFM.username ?? "")|\(period)") { await load() }
+            .task(id: "\(lastFM.username ?? "")|\(period)|pace") { await loadPace() }
             .task(id: lastFM.username) { await loadLibraryCounts() }
         }
         .listensScanBanner()
@@ -109,6 +120,21 @@ struct ProfileView: View {
             }
         } label: {
             Label(title, systemImage: systemImage)
+        }
+    }
+
+    private func loadPace() async {
+        let period = period
+        pace = nil
+        paceFailed = false
+        guard period.paceComponent != nil else { return }
+        do {
+            let result = try await lastFM.periodPace(period)
+            guard !Task.isCancelled, period == self.period else { return }
+            pace = result
+        } catch {
+            guard !Task.isCancelled else { return }
+            paceFailed = true
         }
     }
 
