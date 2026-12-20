@@ -3,6 +3,7 @@ import CryptoKit
 import Combine
 import AuthenticationServices
 import SwiftUI
+import UIKit
 
 nonisolated struct LastFMAccount: Codable, Equatable, Identifiable {
     var username: String
@@ -87,12 +88,39 @@ final class LastFMClient: ObservableObject {
         static let usePrimaryArtist = "usePrimaryArtist"
     }
 
+    /// True while the Keychain couldn't be read (e.g. launched in the background before the
+    /// first unlock). Nothing is written back in that state, so saved accounts stay intact.
+    private var credentialsUnavailable = false
+    private var protectedDataObserver: NSObjectProtocol?
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         if let data = defaults.data(forKey: "pendingScrobbles"),
            let saved = try? JSONDecoder().decode([Submission].self, from: data) { queue = saved }
-        accounts = Self.loadAccounts()
-        if let sessionKey, let username, !accounts.contains(where: { $0.id == username.lowercased() }),
+        loadCredentials()
+        protectedDataObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reloadCredentialsIfNeeded() }
+        }
+    }
+
+    /// Re-reads the Keychain if it was locked when scrap launched.
+    func reloadCredentialsIfNeeded() {
+        guard credentialsUnavailable, !isBusy, pendingToken == nil else { return }
+        loadCredentials()
+        if !credentialsUnavailable, canScrobble { Task { await retryPending() } }
+    }
+
+    private func loadCredentials() {
+        let keyResult = KeychainHelper.read(key: "lastfm_session_key")
+        let userResult = KeychainHelper.read(key: "lastfm_username")
+        let accountsResult = KeychainHelper.read(key: Self.accountsKey)
+        credentialsUnavailable = [keyResult, userResult, accountsResult].contains(.unavailable)
+        if case .found(let value) = keyResult { sessionKey = value } else { sessionKey = nil }
+        if case .found(let value) = userResult { username = value } else { username = nil }
+        accounts = Self.decodeAccounts(accountsResult)
+        if !credentialsUnavailable, let sessionKey, let username, !accounts.contains(where: { $0.id == username.lowercased() }),
            let merged = Self.adding(LastFMAccount(username: username, sessionKey: sessionKey), to: accounts) {
             accounts = merged
             try? saveAccounts(merged)
@@ -113,7 +141,11 @@ final class LastFMClient: ObservableObject {
     }
 
     private static func loadAccounts() -> [LastFMAccount] {
-        guard let json = KeychainHelper.load(key: accountsKey),
+        decodeAccounts(KeychainHelper.read(key: accountsKey))
+    }
+
+    private static func decodeAccounts(_ result: KeychainHelper.LoadResult) -> [LastFMAccount] {
+        guard case .found(let json) = result,
               let accounts = try? JSONDecoder().decode([LastFMAccount].self, from: Data(json.utf8)) else { return [] }
         return accounts
     }
@@ -193,6 +225,7 @@ final class LastFMClient: ObservableObject {
     private func activate(_ account: LastFMAccount) throws {
         try KeychainHelper.save(key: "lastfm_session_key", value: account.sessionKey)
         try KeychainHelper.save(key: "lastfm_username", value: account.username)
+        credentialsUnavailable = false
         resetAccountState()
         sessionKey = account.sessionKey
         username = account.username
@@ -207,6 +240,7 @@ final class LastFMClient: ObservableObject {
             username = KeychainHelper.load(key: "lastfm_username")
             throw error
         }
+        credentialsUnavailable = false
         resetAccountState()
         sessionKey = nil
         username = nil
@@ -592,7 +626,9 @@ final class LastFMClient: ObservableObject {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw failure("Invalid last.fm response.") }
         if let code = json["error"] as? Int {
-            if code == 9, let sessionKey, input["sk"] == sessionKey { self.sessionKey = nil }
+            // Error 9 ("invalid session key") is not cleared here: last.fm keys don't expire, and a
+            // one-off error 9 used to silently sign scrap out. Scrobbles stay queued until it recovers.
+            if code == 9, input["sk"] == sessionKey { lastFMReachable = false }
             throw NSError(domain: "LastFM", code: code, userInfo: [NSLocalizedDescriptionKey: json["message"] as? String ?? "last.fm error \(code)."] )
         }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw failure("last.fm request failed.") }

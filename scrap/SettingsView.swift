@@ -17,6 +17,8 @@ struct SettingsView: View {
     @AppStorage("backgroundWork") private var backgroundWork = true
     @AppStorage("nonLibraryScrobbling") private var nonLibraryScrobbling = false
     @AppStorage("animatedAlbumCovers") private var animatedAlbumCovers = false
+    @AppStorage("tiltArtwork") private var tiltArtwork = true
+    @AppStorage("lastFMNowPlayingArtwork") private var lastFMNowPlayingArtwork = false
     @ObservedObject private var conditions = DeviceConditions.shared
     @AppStorage("notifyMilestones") private var notifyMilestones = true
     @AppStorage("notifyNewArtists") private var notifyNewArtists = true
@@ -107,6 +109,15 @@ struct SettingsView: View {
                     Text(conditions.reason ?? "Shows animated covers where last.fm has them. Uses more data and battery.")
                 }
                 .disabled(conditions.limitsAnimation)
+                Toggle(isOn: $lastFMNowPlayingArtwork) {
+                    Text("last.fm artwork in Now Playing")
+                    Text("Shows the album cover from last.fm instead of the one from your device. Falls back to your device's artwork when last.fm doesn't have one.")
+                }
+                Toggle(isOn: $tiltArtwork) {
+                    Text("Tilt artwork")
+                    Text(conditions.isLowPowerMode ? "Unavailable in Low Power Mode." : "Album covers and artist photos on track, album and artist pages turn in 3D as you move your phone.")
+                }
+                .disabled(conditions.isLowPowerMode)
             }
 
             Section("Metadata") {

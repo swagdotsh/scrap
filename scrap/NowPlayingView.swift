@@ -13,6 +13,7 @@ struct NowPlayingView: View {
     @State private var selectedArtist: String?
     @State private var artistCache: [String: ArtistDetails] = [:]
     @AppStorage("animatedAlbumCovers") private var animatedSetting = false
+    @AppStorage("lastFMNowPlayingArtwork") private var lastFMArtwork = false
     @AppStorage("removeAlbumTypeSuffix") private var removeAlbumTypeSuffix = false
     @AppStorage("removeAppleMusicEdition") private var removeAppleMusicEdition = false
     @AppStorage("usePrimaryArtist") private var usePrimaryArtist = false
@@ -129,12 +130,15 @@ struct NowPlayingView: View {
                 try? await Task.sleep(for: .seconds(30))
             }
         }
-        .task(id: "\(shown?.track.artist ?? "")|\(shown?.track.album ?? "")|\(animatedCovers)") {
+        .task(id: "\(shown?.track.artist ?? "")|\(shown?.track.album ?? "")|\(animatedCovers)|\(lastFMArtwork)") {
             animatedCover = nil
-            guard animatedCovers, let track = shown?.track,
+            guard animatedCovers || lastFMArtwork, let track = shown?.track,
                   let url = await lastFM.albumCoverURL(artist: track.artist, album: track.album) else { return }
-            let image = await CoverLoader.load(url, animated: true)
-            if !Task.isCancelled, CoverLoader.isAnimated(image) { animatedCover = image }
+            let image = await CoverLoader.load(url, animated: animatedCovers)
+            guard !Task.isCancelled, let image else { return }
+            // With the last.fm artwork option on, any last.fm cover replaces the device's;
+            // otherwise only an animated one does. No last.fm cover falls back to the device artwork.
+            if lastFMArtwork || CoverLoader.isAnimated(image) { animatedCover = image }
         }
     }
 
@@ -198,8 +202,10 @@ struct NowPlayingView: View {
     private func trackCard(_ track: PlayingTrack, isRemote: Bool) -> some View {
         HStack(spacing: 12) {
             Group {
-                if let animatedCover {
+                if let animatedCover, CoverLoader.isAnimated(animatedCover) {
                     AnimatedImageView(image: animatedCover)
+                } else if let animatedCover {
+                    Image(uiImage: animatedCover).resizable().scaledToFill()
                 } else if isRemote {
                     CoverImage(url: remote?.coverURL) {
                         Image(systemName: "music.note").foregroundStyle(.secondary)

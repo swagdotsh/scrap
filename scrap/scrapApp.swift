@@ -48,6 +48,7 @@ struct scrapApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                lastFM.reloadCredentialsIfNeeded()
                 Self.syncSystemSettings(lastFM: lastFM)
                 Task { await notifier.refresh() }
                 guard scrobbler.authorization == .authorized else { break }

@@ -430,8 +430,7 @@ struct MusicPageView: View {
                             RemoteArtwork(url: info?.imageURL, symbol: albumOrTrackSymbol, size: nil)
                         }
                     }
-                    .clipShape(.rect(cornerRadius: 12))
-                    .shadow(color: .black.opacity(0.15), radius: 12, y: 6)
+                    .tiltingArtwork(cornerRadius: 12)
                     .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
