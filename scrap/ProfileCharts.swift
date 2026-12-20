@@ -1,12 +1,14 @@
 import Foundation
 
 enum ChartPeriod: String, CaseIterable, Identifiable {
-    case day = "24hour", week = "7day", month = "1month", sixMonths = "6month", thisYear, year = "12month", overall
+    case day = "24hour", thisWeek, week = "7day", thisMonth, month = "1month", sixMonths = "6month", thisYear, year = "12month", overall
     var id: String { rawValue }
     var title: String {
         switch self {
         case .day: "Last 24 hours"
+        case .thisWeek: "This week"
         case .week: "Last 7 days"
+        case .thisMonth: "This month"
         case .month: "Last 30 days"
         case .sixMonths: "Last 6 months"
         case .thisYear: String(Calendar.current.component(.year, from: Date()))
@@ -18,6 +20,10 @@ enum ChartPeriod: String, CaseIterable, Identifiable {
     var customRangeStart: Date? {
         switch self {
         case .day: Date().addingTimeInterval(-24 * 3600)
+        // Calendar.autoupdatingCurrent follows the Mac's region and its First day of week
+        // setting, so "This week" starts on Sunday or Monday like the rest of macOS.
+        case .thisWeek: Calendar.autoupdatingCurrent.dateInterval(of: .weekOfYear, for: Date())?.start
+        case .thisMonth: Calendar.autoupdatingCurrent.dateInterval(of: .month, for: Date())?.start
         case .thisYear: Calendar.current.dateInterval(of: .year, for: Date())?.start
         default: nil
         }

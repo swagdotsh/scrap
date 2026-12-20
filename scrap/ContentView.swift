@@ -55,6 +55,8 @@ struct ContentView: View {
     @State private var refreshID = 0
     @State private var remoteUser: String?
     @State private var libraryCounts: [ChartKind: Int] = [:]
+    @State private var pace: PeriodPace?
+    @State private var paceFailed = false
     @State private var localCover: NSImage?
     @State private var libraryCountsUser: String?
 
@@ -244,10 +246,29 @@ struct ContentView: View {
             }
             isLoading = false
         }
+        .task(id: "pace-\(selection == .profile)-\(chartPeriod.rawValue)-\(client.username ?? "")-\(client.canScrobble)-\(refreshID)") {
+            guard selection == .profile, client.canScrobble else { return }
+            await loadPace()
+        }
         .listensScanBanner()
         .task(id: "library-\(selection == .profile)-\(profile?.name ?? "")") {
             guard selection == .profile, let profile, libraryCountsUser != profile.name else { return }
             await loadLibraryCounts(profile)
+        }
+    }
+
+    private func loadPace() async {
+        let period = chartPeriod
+        pace = nil
+        paceFailed = false
+        guard period.paceComponent != nil else { return }
+        do {
+            let result = try await client.periodPace(period)
+            guard !Task.isCancelled, period == chartPeriod else { return }
+            pace = result
+        } catch {
+            guard !Task.isCancelled else { return }
+            paceFailed = true
         }
     }
 
@@ -927,6 +948,9 @@ struct ContentView: View {
                     .labelsHidden().fixedSize()
                 }
                 .padding(.top, 8)
+                if chartPeriod.paceComponent != nil {
+                    PeriodPaceCard(pace: pace?.period == chartPeriod ? pace : nil, failed: paceFailed)
+                }
                 chartSection(.artists, entries: topArtists)
                 chartSection(.albums, entries: topAlbums)
                 chartSection(.tracks, entries: topSongs)
