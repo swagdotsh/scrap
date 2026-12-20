@@ -20,8 +20,7 @@ private struct MainTabs: View {
     @AppStorage("selectedTab") private var selectedTab = "nowPlaying"
     @State private var profile: ListenerProfile?
     @State private var showingProfile = false
-    @State private var showingScan = false
-    @State private var missedPlays: [MissedPlay] = []
+    @State private var missedPlays: MissedPlayBatch?
     @State private var scanBanner: ScanBanner?
     @State private var scanTask: Task<Void, Never>?
     @EnvironmentObject private var scrobbler: PlayCountScrobbler
@@ -46,8 +45,8 @@ private struct MainTabs: View {
         .sheet(isPresented: $showingProfile) {
             ProfileView(profile: profile)
         }
-        .sheet(isPresented: $showingScan) {
-            ScanView(plays: missedPlays)
+        .sheet(item: $missedPlays) { batch in
+            ScanView(plays: batch.plays)
         }
         .overlay(alignment: .top) {
             if let scanBanner {
@@ -81,8 +80,7 @@ private struct MainTabs: View {
                 guard !Task.isCancelled else { return }
                 if plays.isEmpty { return await showScanResult(.nothingMissed) }
                 withAnimation { scanBanner = nil }
-                missedPlays = plays
-                showingScan = true
+                missedPlays = MissedPlayBatch(plays: plays)
             } catch {
                 guard !Task.isCancelled else { return }
                 await showScanResult(.failed)

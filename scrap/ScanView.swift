@@ -6,6 +6,38 @@ struct MissedPlay: Identifiable {
     let track: PlayingTrack
     let startedAt: Date
     let artwork: UIImage?
+
+    /// The song plus the moment it was played, so a later play of the same song is new again.
+    var handledKey: String { "\(id)-\(Int(startedAt.timeIntervalSince1970))" }
+}
+
+/// Plays you already scrobbled or swiped away from the missed list, so a scan doesn't keep
+/// offering them (for example when last.fm quietly ignores a scrobble).
+enum HandledMissedPlays {
+    private static let key = "handledMissedPlays"
+
+    static func contains(_ play: MissedPlay) -> Bool {
+        stored()[play.handledKey] != nil
+    }
+
+    static func add(_ plays: [MissedPlay]) {
+        guard !plays.isEmpty else { return }
+        let cutoff = Date().addingTimeInterval(-MissedPlayScanner.window - 24 * 60 * 60).timeIntervalSince1970
+        var entries = stored().filter { $0.value >= cutoff }
+        for play in plays { entries[play.handledKey] = play.startedAt.timeIntervalSince1970 }
+        UserDefaults.standard.set(entries, forKey: key)
+    }
+
+    private static func stored() -> [String: Double] {
+        UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
+    }
+}
+
+/// One scan's results. A fresh id per scan makes the sheet build a new list each time instead
+/// of keeping a stale (possibly empty) one.
+struct MissedPlayBatch: Identifiable {
+    let id = UUID()
+    let plays: [MissedPlay]
 }
 
 enum MissedPlayScanner {
@@ -35,6 +67,8 @@ enum MissedPlayScanner {
             }
             guard !matched, startedAt >= cutoff else { return nil }
             let track = PlayingTrack(title: title, artist: artist, album: song.albumTitle ?? "", duration: song.playbackDuration)
+            let play = MissedPlay(id: song.persistentID, track: track, startedAt: startedAt, artwork: nil)
+            guard !HandledMissedPlays.contains(play) else { return nil }
             return MissedPlay(id: song.persistentID, track: track, startedAt: startedAt,
                               artwork: song.artwork?.image(at: CGSize(width: 88, height: 88)))
         }
@@ -55,7 +89,7 @@ enum ScanBanner: Equatable {
     var text: String {
         switch self {
         case .checking: "Checking for missed plays…"
-        case .nothingMissed: "Nothing missed"
+        case .nothingMissed: "Nothing found"
         case .noAccess: "No access to Apple Music"
         case .failed: "Couldn't check for missed plays"
         }
@@ -64,7 +98,7 @@ enum ScanBanner: Equatable {
     var symbol: String? {
         switch self {
         case .checking: nil
-        case .nothingMissed: "checkmark.circle.fill"
+        case .nothingMissed: "xmark.circle.fill"
         case .noAccess: "lock.fill"
         case .failed: "exclamationmark.triangle.fill"
         }
@@ -77,7 +111,7 @@ struct ScanBannerView: View {
     var body: some View {
         HStack(spacing: 8) {
             if let symbol = banner.symbol {
-                Image(systemName: symbol).foregroundStyle(banner == .nothingMissed ? .green : .secondary)
+                Image(systemName: symbol).foregroundStyle(banner == .nothingMissed ? .red : .secondary)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -125,20 +159,21 @@ struct ScanView: View {
                         }
                     }
                 }
-                .onDelete { plays.remove(atOffsets: $0) }
-            }
-            .tint(.primary)
-            .overlay {
-                if plays.isEmpty {
-                    ContentUnavailableView("Nothing to scrobble", systemImage: "checkmark.circle",
-                                           description: Text("You removed every missed play from the list."))
+                .onDelete { offsets in
+                    HandledMissedPlays.add(offsets.map { plays[$0] })
+                    plays.remove(atOffsets: offsets)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            .tint(.primary)
+            .onChange(of: plays.isEmpty) { _, isEmpty in
+                if isEmpty { dismiss() }
+            }
+            .bottomBar {
                 if !plays.isEmpty {
                     VStack(spacing: 8) {
                         Button {
                             lastFM.scrobble(plays.map { ($0.track, $0.startedAt) })
+                            HandledMissedPlays.add(plays)
                             dismiss()
                         } label: {
                             Text("Scrobble these?").frame(maxWidth: .infinity)

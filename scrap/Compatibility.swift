@@ -17,6 +17,19 @@ extension View {
         }
     }
 
+    /// A bottom bar over a scrolling list: rows scroll under a blurred edge instead of
+    /// showing through the bar's text.
+    @ViewBuilder func bottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        if #available(iOS 26, *) {
+            safeAreaBar(edge: .bottom, content: bar)
+                .scrollEdgeEffectStyle(.hard, for: .bottom)
+        } else {
+            safeAreaInset(edge: .bottom) {
+                bar().frame(maxWidth: .infinity).background(.bar)
+            }
+        }
+    }
+
     @ViewBuilder func minimizesTabBarOnScroll() -> some View {
         if #available(iOS 26, *) {
             tabBarMinimizeBehavior(.onScrollDown)
