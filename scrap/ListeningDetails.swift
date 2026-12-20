@@ -45,6 +45,7 @@ struct ListenerProfile {
     var artistCount: Int? = nil
     var albumCount: Int? = nil
     var trackCount: Int? = nil
+    var isPro = false
 }
 
 extension LastFMClient {
@@ -178,7 +179,8 @@ extension LastFMClient {
         let registered = Self.count((info["registered"] as? [String: Any])?["unixtime"]).map { Date(timeIntervalSince1970: TimeInterval($0)) }
         return ListenerProfile(name: info["name"] as? String ?? username, realName: info["realname"] as? String ?? "", playCount: String(Self.count(info["playcount"]) ?? 0), url: (info["url"] as? String).flatMap(URL.init(string:)), avatarURL: Self.cover(info["image"]), registered: registered,
                                artistCount: Self.count(info["artist_count"]), albumCount: Self.count(info["album_count"]),
-                               trackCount: Self.count(info["track_count"]))
+                               trackCount: Self.count(info["track_count"]),
+                               isPro: Self.count(info["subscriber"]) == 1)
     }
 
     nonisolated static func count(_ value: Any?) -> Int? {

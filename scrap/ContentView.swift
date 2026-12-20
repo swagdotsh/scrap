@@ -703,7 +703,13 @@ struct ContentView: View {
                             Text(friend.track.map { $0 + (friend.artist.map { " · " + $0 } ?? "") } ?? "No recent listening available")
                                 .foregroundStyle(.secondary)
                             if friend.isNowPlaying {
-                                Label("Now playing", systemImage: "waveform").font(.caption).foregroundStyle(Color.accentColor)
+                                HStack(spacing: 4) {
+                                    Image(systemName: "waveform")
+                                        .symbolEffect(.variableColor.iterative, options: .repeating)
+                                    Text("Now playing")
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
                             } else if let playedAt = friend.playedAt {
                                 Text(playedAt, format: .relative(presentation: .named))
                                     .font(.caption).foregroundStyle(.secondary)
@@ -924,8 +930,18 @@ struct ContentView: View {
                 HStack(alignment: .center, spacing: 14) {
                     profileImage(profile.avatarURL, size: 64, symbol: "person.crop.circle")
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(profile.name).font(.title2.bold())
-                        if !profile.realName.isEmpty { Text(profile.realName).foregroundStyle(.secondary) }
+                        if profile.realName.isEmpty {
+                            HStack(spacing: 6) {
+                                Text(profile.name).font(.title2.bold())
+                                if profile.isPro { ProBadge() }
+                            }
+                        } else {
+                            Text(profile.name).font(.title2.bold())
+                            HStack(spacing: 6) {
+                                Text(profile.realName).foregroundStyle(.secondary)
+                                if profile.isPro { ProBadge() }
+                            }
+                        }
                         Text("\(profile.playCount) scrobbles").font(.caption).foregroundStyle(.secondary)
                         if let registered = profile.registered {
                             Text("Joined \(registered.formatted(.dateTime.day().month(.abbreviated).year()))")
@@ -971,6 +987,14 @@ struct ContentView: View {
                 libraryStat("Albums", systemImage: "square.stack", kind: .albums)
                 libraryStat("Tracks", systemImage: "music.note", kind: .tracks)
             }
+            Group {
+                if let registered = profile?.registered {
+                    Text("Your overall stats: everything you've listened to since you made your last.fm account in \(registered.formatted(.dateTime.month(.wide).year())).")
+                } else {
+                    Text("Your overall stats: everything you've listened to since you made your last.fm account.")
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.top, 4)
     }
@@ -1057,5 +1081,19 @@ struct ContentView: View {
                 }
             }
         }
+    }
+}
+
+/// Small white-on-black "last.fm pro" tag, shown for Pro subscribers.
+struct ProBadge: View {
+    var body: some View {
+        Text("last.fm pro")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.black, in: Capsule())
+            .fixedSize()
+            .accessibilityLabel("last.fm Pro member")
     }
 }
