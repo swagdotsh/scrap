@@ -20,9 +20,17 @@ struct ProfileView: View {
                             HStack(spacing: 14) {
                                 Avatar(url: profile.avatarURL, size: 64)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(profile.name).font(.title3.bold()).foregroundStyle(.primary)
-                                    if !profile.realName.isEmpty {
-                                        Text(profile.realName).foregroundStyle(.secondary)
+                                    if profile.realName.isEmpty {
+                                        HStack(spacing: 6) {
+                                            Text(profile.name).font(.title3.bold()).foregroundStyle(.primary)
+                                            if profile.isPro { ProBadge() }
+                                        }
+                                    } else {
+                                        Text(profile.name).font(.title3.bold()).foregroundStyle(.primary)
+                                        HStack(spacing: 6) {
+                                            Text(profile.realName).foregroundStyle(.secondary)
+                                            if profile.isPro { ProBadge() }
+                                        }
                                     }
                                     Text("\(profile.playCount.formatted()) scrobbles").font(.subheadline).foregroundStyle(.secondary)
                                     if let registered = profile.registered {
@@ -34,10 +42,18 @@ struct ProfileView: View {
                         }
                     }
 
-                    Section("last.fm and You") {
+                    Section {
                         libraryRow("Artists", systemImage: "music.mic", kind: .artists)
                         libraryRow("Albums", systemImage: "square.stack", kind: .albums)
                         libraryRow("Tracks", systemImage: "music.note", kind: .tracks)
+                    } header: {
+                        Text("last.fm and You")
+                    } footer: {
+                        if let registered = profile.registered {
+                            Text("Your overall stats: everything you've listened to since you made your last.fm account in \(registered.formatted(.dateTime.month(.wide).year())).")
+                        } else {
+                            Text("Your overall stats: everything you've listened to since you made your last.fm account.")
+                        }
                     }
                 }
 
@@ -167,5 +183,19 @@ struct ProfileView: View {
                 if entries == nil { error = "Couldn't load some of your charts. Pull down to try again." }
             }
         }
+    }
+}
+
+/// Small white-on-black "last.fm pro" tag, shown for Pro subscribers.
+struct ProBadge: View {
+    var body: some View {
+        Text("last.fm pro")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.black, in: Capsule())
+            .fixedSize()
+            .accessibilityLabel("last.fm Pro member")
     }
 }

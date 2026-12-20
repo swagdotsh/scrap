@@ -21,7 +21,13 @@ struct FriendsView: View {
                                 Text([track, friend.artist].compactMap { $0 }.joined(separator: " — "))
                                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                                 if friend.isNowPlaying {
-                                    Label("Now playing", systemImage: "waveform").font(.caption).foregroundStyle(Color.accentColor)
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "waveform")
+                                            .symbolEffect(.variableColor.iterative, options: .repeating)
+                                        Text("Now playing")
+                                    }
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
                                 } else if let playedAt = friend.playedAt {
                                     Text(playedAt, format: .relative(presentation: .named))
                                         .font(.caption).foregroundStyle(.secondary)

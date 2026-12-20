@@ -89,6 +89,7 @@ struct ListenerProfile {
     var artistCount: Int? = nil
     var albumCount: Int? = nil
     var trackCount: Int? = nil
+    var isPro = false
 }
 
 struct FriendActivity: Identifiable {
@@ -292,7 +293,8 @@ extension LastFMClient {
                                url: (info["url"] as? String).flatMap(URL.init(string:)),
                                avatarURL: ArtworkCandidates.urls(info["image"]).first, registered: registered,
                                artistCount: Self.count(info["artist_count"]), albumCount: Self.count(info["album_count"]),
-                               trackCount: Self.count(info["track_count"]))
+                               trackCount: Self.count(info["track_count"]),
+                               isPro: Self.count(info["subscriber"]) == 1)
     }
 
     func friends() async throws -> [FriendActivity] {
