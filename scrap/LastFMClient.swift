@@ -534,7 +534,9 @@ final class LastFMClient: ObservableObject {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw failure("Invalid last.fm response.") }
         if let code = json["error"] as? Int {
-            if code == 9, let sessionKey, input["sk"] == sessionKey { self.sessionKey = nil }
+            // Error 9 ("invalid session key") is not cleared here: last.fm keys don't expire, and a
+            // one-off error 9 used to silently sign scrap out. Scrobbles stay queued until it recovers.
+            if code == 9, input["sk"] == sessionKey { lastFMReachable = false }
             throw NSError(domain: "LastFM", code: code, userInfo: [NSLocalizedDescriptionKey: json["message"] as? String ?? "last.fm error \(code)."] )
         }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { throw failure("last.fm request failed.") }

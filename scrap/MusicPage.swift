@@ -528,8 +528,7 @@ struct MusicPageView: View {
                     .frame(width: 260, height: 260)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.15), radius: 12, y: 6)
+            .tiltingArtwork(cornerRadius: 12)
             .frame(maxWidth: .infinity)
         }
     }

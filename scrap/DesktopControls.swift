@@ -326,6 +326,9 @@ private struct PreferencesView: View {
     @StateObject private var loginItem = LoginItemSettings()
     @AppStorage("animatedAlbumCovers") private var animatedAlbumCovers = true
     @AppStorage("prioritizeAnimatedCovers") private var prioritizeAnimatedCovers = false
+    @AppStorage("lastFMNowPlayingArtwork") private var lastFMNowPlayingArtwork = false
+    @AppStorage("tiltArtwork") private var tiltArtwork = true
+    @ObservedObject private var power = PowerConditions.shared
     @AppStorage("appAppearance") private var appearance = AppAppearance.system.rawValue
     @AppStorage("menuBarBackgroundOpacity") private var menuBarBackgroundOpacity = 0.95
     @AppStorage("showInDock") private var showInDock = true
@@ -388,6 +391,14 @@ private struct PreferencesView: View {
                     Toggle("Prioritize fetching animated covers", isOn: $prioritizeAnimatedCovers)
                         .padding(.leading, 20)
                 }
+                VStack(alignment: .leading, spacing: 5) {
+                    Toggle("Tilt artwork", isOn: $tiltArtwork)
+                        .disabled(power.isLowPowerMode)
+                    Text(power.isLowPowerMode ? "Unavailable in Low Power Mode." : "Album covers and artist photos on artist, album and song pages turn in 3D toward your pointer.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Toggle("last.fm artwork in Now Playing", isOn: $lastFMNowPlayingArtwork)
+                    .help("Shows the album cover from last.fm instead of the one from Apple Music or your browser. Falls back to that one when last.fm doesn't have a cover.")
                 Picker("Appearance", selection: $appearance) {
                     ForEach(AppAppearance.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
                 }

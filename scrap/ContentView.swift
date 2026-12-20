@@ -22,6 +22,7 @@ struct ContentView: View {
     var isMenuBar = false
     @AppStorage("animatedAlbumCovers") private var animatedAlbumCovers = true
     @AppStorage("prioritizeAnimatedCovers") private var prioritizeAnimatedCovers = false
+    @AppStorage("lastFMNowPlayingArtwork") private var lastFMNowPlayingArtwork = false
     @AppStorage("menuBarBackgroundOpacity") private var menuBarBackgroundOpacity = 0.95
     @AppStorage("removeAlbumTypeSuffix") private var removeAlbumTypeSuffix = false
     @AppStorage("removeAppleMusicEdition") private var removeAppleMusicEdition = false
@@ -368,7 +369,11 @@ struct ContentView: View {
     }
 
     private var shownLocalCover: NSImage? {
-        shownTrack?.isRemote == false ? localCover : nil
+        guard shownTrack?.isRemote == false else { return nil }
+        // With the last.fm artwork option on, last.fm's cover replaces the app's own; the
+        // local cover is still used when last.fm doesn't have one.
+        if lastFMNowPlayingArtwork, details?.coverImage != nil || details?.coverURL != nil { return nil }
+        return localCover
     }
 
     private func isAnimated(_ image: NSImage?) -> Bool {
