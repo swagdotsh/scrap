@@ -569,7 +569,7 @@ final class LastFMClient: ObservableObject {
         return (params["artist"] ?? track.artist, params["track"] ?? track.title, params["album"] ?? track.album)
     }
 
-    static func removingFeaturedArtists(from title: String) -> String {
+    nonisolated static func removingFeaturedArtists(from title: String) -> String {
         let pattern = #"\s*[(\[](?:feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]"#
         let cleaned = title.replacingOccurrences(of: pattern, with: "", options: [.regularExpression, .caseInsensitive])
             .trimmingCharacters(in: .whitespaces)

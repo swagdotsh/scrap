@@ -96,6 +96,7 @@ struct ProfileView: View {
             .task(id: "\(lastFM.username ?? "")|\(period)") { await load() }
             .task(id: lastFM.username) { await loadLibraryCounts() }
         }
+        .listensScanBanner()
         .musicPages()
     }
 

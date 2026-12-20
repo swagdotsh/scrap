@@ -57,6 +57,7 @@ private struct MainTabs: View {
                     .onTapGesture { if scanBanner != .checking { withAnimation { self.scanBanner = nil } } }
             }
         }
+        .listensScanBanner()
         .task(id: lastFM.username) {
             profile = try? await lastFM.profile()
         }

@@ -335,6 +335,8 @@ struct MusicPageView: View {
     @State private var tagArtistNames: [String]?
     @State private var tagYourScrobbles: Int?
     @State private var similarTagLinks: [MusicLink] = []
+    @State private var showingListensInfo = false
+    @ObservedObject private var listens = YourListens.shared
 
     private var title: String { info?.name ?? item.name }
     private var artistName: String { info?.artist ?? (isArtist ? title : item.artist) }
@@ -462,8 +464,80 @@ struct MusicPageView: View {
                 stat(isTag ? "Taggings" : "Scrobbles", value: info.scrobbles)
                 Divider()
                 stat("Your scrobbles", value: isTag ? tagYourScrobbles : info.userScrobbles ?? (lastFM.username == nil ? nil : 0))
+                if showsListens {
+                    Divider()
+                    listensStat(info)
+                }
             }
         }
+    }
+
+    private var showsListens: Bool {
+        switch item {
+        case .artist, .album, .track: lastFM.username != nil
+        default: false
+        }
+    }
+
+    private func listensCount(_ index: ListensIndex, _ info: MusicPageInfo) -> Int? {
+        switch item {
+        case .album: index.listens(forAlbum: info.name, by: artistName)
+        case .track: index.listens(forTrack: info.name, by: artistName)
+        default: index.listens(forArtist: title)
+        }
+    }
+
+    @ViewBuilder
+    private func listensStat(_ info: MusicPageInfo) -> some View {
+        let index = listens.index(for: lastFM.username)
+        VStack(spacing: 2) {
+            Text(index.flatMap { listensCount($0, info) }?.formatted() ?? "—").font(.title3.bold()).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.5)
+            HStack(spacing: 3) {
+                Text("Your listens").lineLimit(1).minimumScaleFactor(0.8)
+                if index != nil {
+                    Button { showingListensInfo = true } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("About Your listens")
+                    .popover(isPresented: $showingListensInfo) {
+                        listensInfo(index)
+                            .presentationCompactAdaptation(.popover)
+                    }
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func listensInfo(_ index: ListensIndex?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your listens").font(.headline)
+            if case .track = item {
+                let primary = LastFMClient.primaryArtist(in: artistName)
+                let base = LastFMClient.removingFeaturedArtists(from: title)
+                Text("Every scrobble of “\(base)” by \(primary), with or without featured artists in the title. Apple Music sends “\(base) (feat. …)” while Spotify often sends just “\(base)”, and last.fm keeps them apart.")
+                if index?.tracks == nil {
+                    Text("Your last scan is from before songs were counted. Rescan in Settings to see this.")
+                        .foregroundStyle(.secondary)
+                }
+            } else if case .album = item {
+                let primary = LastFMClient.primaryArtist(in: artistName)
+                Text("Every scrobble from an album called “\(title)” that credits \(primary), including versions like “\(title)” by \(primary) & others, the way Apple Music lists collaborations.")
+            } else {
+                Text("Every scrobble that credits \(title): their own songs, collaborations like “\(title) & …”, and features like “(feat. \(title))” in the title.")
+            }
+            if let index {
+                Text("Based on your last.fm library as of \(index.scannedAt.formatted(date: .abbreviated, time: .omitted)). Rescan in Settings to update it.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.subheadline)
+        .padding()
+        .frame(idealWidth: 300)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stat(_ label: String, value: Int?) -> some View {

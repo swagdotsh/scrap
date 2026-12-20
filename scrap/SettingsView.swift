@@ -23,6 +23,8 @@ struct SettingsView: View {
     @AppStorage("notifyMilestones") private var notifyMilestones = true
     @AppStorage("notifyNewArtists") private var notifyNewArtists = true
     @AppStorage("notifyWeeklyReport") private var notifyWeeklyReport = true
+    @AppStorage("notifyListensRefresh") private var notifyListensRefresh = true
+    @ObservedObject private var listens = YourListens.shared
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var accountToRemove: LastFMAccount?
     @State private var isSwitching = false
@@ -118,6 +120,30 @@ struct SettingsView: View {
                     Text(conditions.isLowPowerMode ? "Unavailable in Low Power Mode." : "Album covers and artist photos on track, album and artist pages turn in 3D as you move your phone.")
                 }
                 .disabled(conditions.isLowPowerMode)
+            }
+
+            Section {
+                let index = listens.index(for: lastFM.username)
+                Button(listens.isScanning ? "Scanning…" : index == nil ? "Scan library" : "Rescan library") {
+                    listens.scan(lastFM: lastFM)
+                }
+                .disabled(listens.isScanning || lastFM.username == nil)
+                if let index {
+                    LabeledContent("Last scanned") {
+                        Text(index.scannedAt.formatted(date: .abbreviated, time: .shortened))
+                    }
+                }
+                Toggle(isOn: $notifyListensRefresh) {
+                    Text("Refresh reminders")
+                    Text("Reminds you to rescan every 2 weeks.")
+                }
+                .onChange(of: notifyListensRefresh) {
+                    Task { await YourListens.scheduleReminder(username: lastFM.username) }
+                }
+            } header: {
+                Text("Your listens")
+            } footer: {
+                Text("Looks through your last.fm library to count every play that features an artist, like “A & B” or “(feat. B)”, plus albums Apple Music credits to several artists and songs scrobbled with or without “(feat. …)”. Shows up on artist, album and song pages.")
             }
 
             Section("Metadata") {
