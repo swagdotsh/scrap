@@ -604,7 +604,7 @@ struct ContentView: View {
             } else if let remote = remoteNowPlaying {
                 nowPlayingCard(title: remote.title, artist: remote.artist, url: remote.destination,
                                coverURL: remote.coverURL, alternatives: remote.coverAlternatives,
-                               note: "Playing on another device, according to last.fm")
+                               note: "Playing from another scrobbler, according to last.fm")
             }
             if isLoading { ProgressView() }
             if let pageError { Text(pageError).foregroundStyle(.red) }
