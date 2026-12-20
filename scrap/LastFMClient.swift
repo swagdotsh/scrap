@@ -397,7 +397,12 @@ final class LastFMClient: ObservableObject {
                 let accepted = String(describing: attributes["accepted"] ?? "0") == "1"
                 let isActive = item.username.lowercased() == activeAccountID
                 let target = isActive ? "" : " to \(item.username)"
-                status = accepted ? "Scrobbled \(item.track.title)\(target)." : "last.fm ignored \(item.track.title)."
+                if accepted {
+                    status = "Scrobbled \(item.track.title)\(target)."
+                } else {
+                    let reason = Self.ignoredReason(result["scrobble"])
+                    status = "last.fm ignored \(item.track.title)" + (reason.map { ": \($0)" } ?? ".")
+                }
                 if accepted, isActive { onScrobbled?(item.track) }
                 queue.remove(at: index)
                 persistQueue()
@@ -418,6 +423,23 @@ final class LastFMClient: ObservableObject {
                 status = "\(error.localizedDescription) Scrobble saved; reconnect or use Retry pending."
                 return
             }
+        }
+    }
+
+    /// last.fm explains ignored scrobbles in scrobble.ignoredMessage (code 1: artist ignored,
+    /// 2: track ignored, 3: too old, 4: too new, 5: daily limit reached).
+    nonisolated static func ignoredReason(_ value: Any?) -> String? {
+        let row = value as? [String: Any] ?? (value as? [[String: Any]])?.first
+        guard let message = row?["ignoredMessage"] as? [String: Any] else { return nil }
+        let text = (message["#text"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+        if !text.isEmpty { return text }
+        switch count(message["code"]) {
+        case 1: return "artist ignored"
+        case 2: return "track ignored"
+        case 3: return "timestamp too old"
+        case 4: return "timestamp too new"
+        case 5: return "daily scrobble limit reached"
+        default: return nil
         }
     }
 
