@@ -134,14 +134,20 @@ extension LastFMClient {
         if let cached = TrackArtworkCache.urls[key] { return cached }
         guard let json = try? await request(["method": "track.getInfo", "artist": artist, "track": track]) else { return [] }
         let album = (json["track"] as? [String: Any])?["album"] as? [String: Any]
-        let urls = ArtworkCandidates.urls(album?["image"])
+        var urls = ArtworkCandidates.urls(album?["image"])
+        if let title = album?["title"] as? String,
+           let preferred = preferredCover(artist: album?["artist"] as? String ?? artist, album: title) {
+            urls.insert(preferred, at: 0)
+        }
         TrackArtworkCache.urls[key] = urls
         return urls
     }
 
     func albumArtwork(artist: String, album: String) async -> [URL] {
         guard !album.isEmpty else { return [] }
+        let preferred = preferredCover(artist: artist, album: album)
         let key = artist.lowercased() + "\n" + album.lowercased()
+        if let preferred { return [preferred] + (AlbumArtworkCache.urls[key] ?? []) }
         if let cached = AlbumArtworkCache.urls[key] { return cached }
         guard let json = try? await request(["method": "album.getInfo", "artist": artist, "album": album]) else { return [] }
         let urls = ArtworkCandidates.urls((json["album"] as? [String: Any])?["image"])

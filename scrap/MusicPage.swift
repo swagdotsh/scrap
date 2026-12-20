@@ -137,7 +137,10 @@ extension LastFMClient {
                 let seconds = Self.count(track["duration"]).flatMap { $0 > 0 ? TimeInterval($0) : nil }
                 return AlbumTrack(rank: rank, name: title, url: url, duration: seconds)
             }
-            let images = ArtworkCandidates.urls(row["image"])
+            var images = ArtworkCandidates.urls(row["image"])
+            if let preferred = preferredCover(artist: albumArtist, album: row["name"] as? String ?? name) {
+                images.insert(preferred, at: 0)
+            }
             return MusicPageInfo(
                 name: row["name"] as? String ?? name, artist: albumArtist,
                 url: MusicLink.parse(row).first?.url,
@@ -156,7 +159,8 @@ extension LastFMClient {
             var album: MusicLink?
             if let albumRow = row["album"] as? [String: Any], let title = albumRow["title"] as? String, !title.isEmpty {
                 let albumArtist = albumRow["artist"] as? String ?? trackArtist
-                let images = ArtworkCandidates.urls(albumRow["image"])
+                var images = ArtworkCandidates.urls(albumRow["image"])
+                if let preferred = preferredCover(artist: albumArtist, album: title) { images.insert(preferred, at: 0) }
                 let url = MusicLink.parse(["name": title, "url": albumRow["url"] ?? ""]).first?.url
                     ?? MusicItem.album(artist: albumArtist, name: title).url
                 album = MusicLink(name: title, url: url, imageURL: images.first, imageAlternatives: images)

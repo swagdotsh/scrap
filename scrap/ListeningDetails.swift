@@ -55,6 +55,9 @@ extension LastFMClient {
             if let json = try? await request(["method": "album.getInfo", "artist": track.artist, "album": track.album]),
                let album = json["album"] as? [String: Any] {
                 details.coverAlternatives = ArtworkCandidates.urls(album["image"])
+                if let preferred = preferredCover(artist: track.artist, album: track.album) {
+                    details.coverAlternatives.insert(preferred, at: 0)
+                }
                 details.coverURL = details.coverAlternatives.first
             }
         }
@@ -113,6 +116,10 @@ extension LastFMClient {
                 if let json = try? await request(["method": "track.getInfo", "artist": name, "track": details.topTracks[index].name]),
                    let info = json["track"] as? [String: Any], let album = info["album"] as? [String: Any] {
                     details.topTracks[index].imageAlternatives = ArtworkCandidates.urls(album["image"])
+                    if let title = album["title"] as? String,
+                       let preferred = preferredCover(artist: album["artist"] as? String ?? name, album: title) {
+                        details.topTracks[index].imageAlternatives.insert(preferred, at: 0)
+                    }
                     details.topTracks[index].imageURL = details.topTracks[index].imageAlternatives.first
                 }
             }
@@ -121,6 +128,14 @@ extension LastFMClient {
            let json = try? await request(["method": "artist.getTopAlbums", "artist": name, "limit": "10"]),
            let root = json["topalbums"] as? [String: Any] {
             details.topAlbums = Array(ArtistDetails.distinctAlbums(MusicLink.parse(root["album"]), artist: name).prefix(3))
+                .map { album in
+                    var album = album
+                    if let preferred = preferredCover(artist: name, album: album.name) {
+                        album.imageURL = preferred
+                        album.imageAlternatives.insert(preferred, at: 0)
+                    }
+                    return album
+                }
             for index in details.topAlbums.indices where details.topAlbums[index].imageURL == nil {
                 guard !Task.isCancelled else { return (details, userPlays) }
                 let urls = await albumArtwork(artist: name, album: details.topAlbums[index].name)

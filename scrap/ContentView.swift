@@ -251,6 +251,10 @@ struct ContentView: View {
             await loadPace()
         }
         .listensScanBanner()
+        .task(id: "covers-\(client.username ?? "")-\(client.canScrobble)") {
+            guard client.canScrobble else { return }
+            await PreferredCovers.shared.load(lastFM: client)
+        }
         .task(id: "library-\(selection == .profile)-\(profile?.name ?? "")") {
             guard selection == .profile, let profile, libraryCountsUser != profile.name else { return }
             await loadLibraryCounts(profile)
