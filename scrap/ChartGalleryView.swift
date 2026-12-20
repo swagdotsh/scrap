@@ -74,14 +74,20 @@ struct ChartArtwork: View {
     var size: CGFloat?
     @EnvironmentObject private var lastFM: LastFMClient
     @State private var trackCover: URL?
+    @ObservedObject private var covers = PreferredCovers.shared
+
+    private var preferred: URL? {
+        _ = covers.revision
+        return kind == .albums ? lastFM.preferredCover(artist: entry.artist, album: entry.link.name) : nil
+    }
 
     var body: some View {
         if kind == .artists {
             ArtistPortrait(name: entry.link.name, size: size)
         } else {
-            RemoteArtwork(url: entry.link.imageURL ?? trackCover, symbol: kind == .albums ? "opticaldisc" : "music.note", size: size)
+            RemoteArtwork(url: preferred ?? entry.link.imageURL ?? trackCover, symbol: kind == .albums ? "opticaldisc" : "music.note", size: size)
                 .task(id: entry.id) {
-                    guard entry.link.imageURL == nil else { return }
+                    guard entry.link.imageURL == nil, preferred == nil else { return }
                     trackCover = kind == .tracks
                         ? await lastFM.trackArtwork(artist: entry.artist, track: entry.link.name)
                         : await lastFM.albumCoverURL(artist: entry.artist, album: entry.link.name)

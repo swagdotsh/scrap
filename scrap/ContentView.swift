@@ -59,6 +59,9 @@ private struct MainTabs: View {
         }
         .listensScanBanner()
         .task(id: lastFM.username) {
+            await PreferredCovers.shared.load(lastFM: lastFM)
+        }
+        .task(id: lastFM.username) {
             profile = try? await lastFM.profile()
         }
         .task {

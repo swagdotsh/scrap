@@ -237,6 +237,11 @@ extension LastFMClient {
             details.topAlbums = Array(MusicLink.parse(root["album"], limit: 10)
                 .filter { seen.insert($0.name.lowercased()).inserted }
                 .prefix(3))
+                .map { album in
+                    var album = album
+                    if let preferred = preferredCover(artist: name, album: album.name) { album.imageURL = preferred }
+                    return album
+                }
             for index in details.topAlbums.indices where details.topAlbums[index].imageURL == nil {
                 guard !Task.isCancelled else { return (details, userPlays) }
                 details.topAlbums[index].imageURL = await albumCoverURL(artist: name, album: details.topAlbums[index].name)
@@ -271,6 +276,7 @@ extension LastFMClient {
     }
 
     func albumCoverURL(artist: String, album: String) async -> URL? {
+        if let preferred = preferredCover(artist: artist, album: album) { return preferred }
         guard !album.isEmpty,
               let json = try? await request(["method": "album.getInfo", "artist": artist, "album": album]) else { return nil }
         return ArtworkCandidates.urls((json["album"] as? [String: Any])?["image"]).first
@@ -388,7 +394,8 @@ extension LastFMClient {
         if let cached = TrackArtworkCache.urls[key] { return cached }
         guard let json = try? await request(["method": "track.getInfo", "artist": artist, "track": track]) else { return nil }
         let album = (json["track"] as? [String: Any])?["album"] as? [String: Any]
-        let url = ArtworkCandidates.urls(album?["image"]).first
+        let preferred = (album?["title"] as? String).flatMap { preferredCover(artist: album?["artist"] as? String ?? artist, album: $0) }
+        let url = preferred ?? ArtworkCandidates.urls(album?["image"]).first
         TrackArtworkCache.urls[key] = url
         return url
     }

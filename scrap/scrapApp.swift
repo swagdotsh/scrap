@@ -49,6 +49,7 @@ struct scrapApp: App {
             switch phase {
             case .active:
                 lastFM.reloadCredentialsIfNeeded()
+                Task { await PreferredCovers.shared.load(lastFM: lastFM) }
                 Self.syncSystemSettings(lastFM: lastFM)
                 Task { await notifier.refresh() }
                 guard scrobbler.authorization == .authorized else { break }

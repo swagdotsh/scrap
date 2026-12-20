@@ -99,9 +99,11 @@ struct ProfileView: View {
                 }
             }
             .refreshable {
+                async let covers: Void = PreferredCovers.shared.load(lastFM: lastFM, force: true)
                 async let charts: Void = load()
                 await loadPace()
                 await charts
+                await covers
             }
             .task(id: "\(lastFM.username ?? "")|\(period)") { await load() }
             .task(id: "\(lastFM.username ?? "")|\(period)|pace") { await loadPace() }
