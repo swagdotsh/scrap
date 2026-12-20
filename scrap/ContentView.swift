@@ -244,6 +244,7 @@ struct ContentView: View {
             }
             isLoading = false
         }
+        .listensScanBanner()
         .task(id: "library-\(selection == .profile)-\(profile?.name ?? "")") {
             guard selection == .profile, let profile, libraryCountsUser != profile.name else { return }
             await loadLibraryCounts(profile)

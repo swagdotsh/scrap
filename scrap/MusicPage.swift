@@ -439,6 +439,8 @@ struct MusicPageView: View {
     @State private var yourAlbums: [ProfileChartEntry]?
     @State private var related: [ProfileChartEntry]?
     @State private var monthly: [MonthlyCount]?
+    @State private var showingListensInfo = false
+    @ObservedObject private var listens = YourListens.shared
 
     private var title: String { info?.name ?? item.name }
     private var artistName: String { info?.artist ?? (isArtist ? title : item.artist) }
@@ -564,10 +566,82 @@ struct MusicPageView: View {
             Divider()
             stat("Your scrobbles", value: info.userScrobbles ?? (client.username == nil || isTag ? nil : 0))
                 .help(isTag ? "All-time plays of popular \(info.name) artists you listen to" : "")
+            if showsListens {
+                Divider()
+                listensStat(info)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 12)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var showsListens: Bool {
+        switch item {
+        case .artist, .album, .track: client.username != nil
+        default: false
+        }
+    }
+
+    private func listensCount(_ index: ListensIndex, _ info: MusicPageInfo) -> Int? {
+        switch item {
+        case .album: index.listens(forAlbum: info.name, by: artistName)
+        case .track: index.listens(forTrack: info.name, by: artistName)
+        default: index.listens(forArtist: title)
+        }
+    }
+
+    @ViewBuilder
+    private func listensStat(_ info: MusicPageInfo) -> some View {
+        let index = listens.index(for: client.username)
+        VStack(spacing: 2) {
+            Text(index.flatMap { listensCount($0, info) }?.formatted() ?? "—").font(.title3.bold()).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.5)
+            HStack(spacing: 3) {
+                Text("Your listens").lineLimit(1)
+                if index != nil {
+                    Button { showingListensInfo = true } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("About Your listens")
+                    .popover(isPresented: $showingListensInfo, arrowEdge: .bottom) {
+                        listensInfo(index)
+                    }
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .help(index == nil ? "Scan your library in scrap's settings to see this" : "")
+    }
+
+    private func listensInfo(_ index: ListensIndex?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your listens").font(.headline)
+            if case .track = item {
+                let primary = LastFMClient.primaryArtist(in: artistName)
+                let base = LastFMClient.removingFeaturedArtists(from: title)
+                Text("Every scrobble of “\(base)” by \(primary), with or without featured artists in the title. Apple Music sends “\(base) (feat. …)” while Spotify often sends just “\(base)”, and last.fm keeps them apart.")
+                if index?.tracks == nil {
+                    Text("Your last scan is from before songs were counted. Rescan in settings to see this.")
+                        .foregroundStyle(.secondary)
+                }
+            } else if case .album = item {
+                let primary = LastFMClient.primaryArtist(in: artistName)
+                Text("Every scrobble from an album called “\(title)” that credits \(primary), including versions like “\(title)” by \(primary) & others, the way Apple Music lists collaborations.")
+            } else {
+                Text("Every scrobble that credits \(title): their own songs, collaborations like “\(title) & …”, and features like “(feat. \(title))” in the title.")
+            }
+            if let index {
+                Text("Based on your last.fm library as of \(index.scannedAt.formatted(date: .abbreviated, time: .omitted)). Rescan in settings to update it.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .padding()
+        .frame(width: 300, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stat(_ label: String, value: Int?) -> some View {

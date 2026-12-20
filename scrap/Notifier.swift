@@ -14,7 +14,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     init(lastFM: LastFMClient) {
         self.lastFM = lastFM
         super.init()
-        defaults.register(defaults: ["notifyMilestones": true, "notifyNewArtists": true, "notifyWeeklyReport": true])
+        defaults.register(defaults: ["notifyMilestones": true, "notifyNewArtists": true, "notifyWeeklyReport": true,
+                                     "notifyListensRefresh": true])
         UNUserNotificationCenter.current().delegate = self
     }
 
@@ -24,6 +25,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     func refresh() async {
         await Self.scheduleWeeklyReports()
+        await YourListens.scheduleReminder(username: lastFM.username)
         await checkMilestone()
     }
 
