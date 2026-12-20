@@ -48,7 +48,7 @@ struct ScrobblesView: View {
                         }
                     }
                 } footer: {
-                    Text("Playing on another device, according to last.fm.")
+                    Text("Playing from another scrobbler, according to last.fm.")
                 }
             }
 
