@@ -24,8 +24,6 @@ public static class UpdateInstaller
         Move-Item -LiteralPath $install -Destination $backup
         try {
             Copy-Item -LiteralPath $payload -Destination $install -Recurse
-            $envFile = Join-Path $backup '.env'
-            if (Test-Path -LiteralPath $envFile -PathType Leaf) { Copy-Item -LiteralPath $envFile -Destination (Join-Path $install '.env') }
             Start-Scrap
         }
         catch {

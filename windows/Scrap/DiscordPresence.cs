@@ -10,9 +10,17 @@ namespace Scrap;
 
 public sealed class DiscordPresence : IDisposable
 {
-    /// The Discord application scrap's activity is published under (discord.com/developers),
-    /// set with DISCORD_APPLICATION_ID in `.env`.
-    public static readonly string ApplicationId = new(AppConfiguration.Load().DiscordApplicationId.Where(char.IsAsciiDigit).ToArray());
+    /// The Discord application scrap's activity is published under (discord.com/developers), set with
+    /// DISCORD_APPLICATION_ID in `.env`. Spotify, SoundCloud, YouTube (Music) and [untitled] can have their own; see DiscordApplicationIds.
+    public static readonly string DefaultApplicationId;
+    public static readonly IReadOnlyDictionary<PlaybackService, string> ServiceApplicationIds;
+    static DiscordPresence()
+    {
+        var configuration = AppConfiguration.Load();
+        DefaultApplicationId = DiscordApplicationIds.Digits(configuration.DiscordApplicationId);
+        ServiceApplicationIds = DiscordApplicationIds.ForServices(configuration);
+    }
+    public static string ApplicationIdFor(PlaybackService? service) => DiscordApplicationIds.For(service, DefaultApplicationId, ServiceApplicationIds);
     private static readonly string[] DiscordProcesses = ["Discord", "DiscordPTB", "DiscordCanary"];
     private static readonly TimeSpan UploadLifetime = TimeSpan.FromHours(70);
 
@@ -24,7 +32,9 @@ public sealed class DiscordPresence : IDisposable
     public DiscordTrackInfo? Info { get; private set; }
     public bool IsPlaying { get; private set; }
     public DateTimeOffset? StartedAt { get; private set; }
-    public string? AppName { get; private set; }
+    /// The Discord application's name for the current service, shown as "Listening to …".
+    public string? AppName => AppNameFor(source);
+    public string? AppNameFor(PlaybackService? service) => appNames.GetValueOrDefault(ApplicationIdFor(service));
     public DiscordPresenceSettings Settings { get; private set; }
     /// Raised on the UI thread when the status or the shown track changes.
     public event Action? Changed;
@@ -36,7 +46,14 @@ public sealed class DiscordPresence : IDisposable
     private readonly DispatcherQueueTimer sendTimer;
     private readonly Dictionary<string, (Uri? SongLink, Uri? AppleMusic)> linkCache = [];
     private readonly Dictionary<string, Uri> coverCache = [];
+    private readonly Dictionary<string, string> appNames = [];
     private string? connectedUser, errorMessage;
+    /// The application ID of the open (or opening) connection. Discord ties a connection to one ID, so switching to a
+    /// service with another ID reconnects under it.
+    private string? connectionId;
+    private PlaybackService? source;
+    private Uri? browserArtwork;
+    private string? trackId;
     private string? trackKey;
     private PlayingTrack? rawTrack;
     private IRandomAccessStreamReference? thumbnail;
@@ -71,7 +88,7 @@ public sealed class DiscordPresence : IDisposable
     };
 
     /// Called by the main window about once a second.
-    public void Update(PlayingTrack? track, bool playing, double position, IRandomAccessStreamReference? cover)
+    public void Update(PlayingTrack? track, bool playing, double position, IRandomAccessStreamReference? cover, PlaybackService? service, Uri? artworkUrl = null, string? siteTrackId = null)
     {
         if (disposed) return;
         thumbnail = cover;
@@ -82,15 +99,18 @@ public sealed class DiscordPresence : IDisposable
             Tick();
             return;
         }
-        var key = string.Join('\u001F', track.Artist, track.Title, track.Album, track.OriginalArtist, track.OriginalTitle, track.OriginalAlbum);
+        var key = string.Join('\u001F', track.Artist, track.Title, track.Album, track.OriginalArtist, track.OriginalTitle, track.OriginalAlbum, service, siteTrackId);
+        browserArtwork = artworkUrl;
         if (key != trackKey)
         {
             trackKey = key;
             rawTrack = track;
+            source = service;
+            trackId = siteTrackId;
             StartedAt = null;
             var display = DisplayTrack(track);
-            Info = new DiscordTrackInfo(display, "Apple Music", coverCache.GetValueOrDefault(CoverKey(display, key)),
-                linkCache.GetValueOrDefault(key).SongLink, linkCache.GetValueOrDefault(key).AppleMusic, DiscordLinks.SpotifyUrl(display));
+            Info = new DiscordTrackInfo(display, service?.Name(), coverCache.GetValueOrDefault(CoverKey(display, key)),
+                linkCache.GetValueOrDefault(key).SongLink, linkCache.GetValueOrDefault(key).AppleMusic, DiscordLinks.SpotifyUrl(display, source, trackId));
             StartLookups(display, key);
             Changed?.Invoke();
         }
@@ -113,12 +133,12 @@ public sealed class DiscordPresence : IDisposable
         {
             var display = DisplayTrack(raw);
             var changed = display != Info.Track || settings.CoverSource != previous.CoverSource;
-            if (changed) Info = Info with { Track = display, CoverUrl = coverCache.GetValueOrDefault(CoverKey(display, key)), SpotifyUrl = DiscordLinks.SpotifyUrl(display) };
+            if (changed) Info = Info with { Track = display, CoverUrl = coverCache.GetValueOrDefault(CoverKey(display, key)), SpotifyUrl = DiscordLinks.SpotifyUrl(display, source, trackId) };
             if (changed || settings.Enabled && !previous.Enabled) StartLookups(display, key);
         }
         if (settings.Enabled != previous.Enabled)
         {
-            if (!settings.Enabled) { connection.Disconnect(); lastSent = null; sentOnce = false; sendTimer.Stop(); }
+            if (!settings.Enabled) { connection.Disconnect(); connectionId = null; lastSent = null; sentOnce = false; sendTimer.Stop(); }
             lastAttempt = DateTimeOffset.MinValue;
             retryDelay = TimeSpan.FromSeconds(5);
             ActivityError = null;
@@ -129,15 +149,19 @@ public sealed class DiscordPresence : IDisposable
         Tick();
     }
 
+    /// Looks up the name of each service's Discord application, for "Listening to …" in the preview.
     public async Task FetchAppNameAsync()
     {
-        if (AppName != null || ApplicationId.Length == 0) return;
-        try
+        foreach (var id in PlaybackServices.All.Select(s => ApplicationIdFor(s)).Append(DefaultApplicationId).Distinct())
         {
-            var json = JsonNode.Parse(await http.GetStringAsync($"https://discord.com/api/v10/applications/{ApplicationId}/rpc"));
-            if (json?["name"]?.ToString() is { Length: > 0 } name) { AppName = name; Changed?.Invoke(); }
+            if (id.Length == 0 || appNames.ContainsKey(id)) continue;
+            try
+            {
+                var json = JsonNode.Parse(await http.GetStringAsync($"https://discord.com/api/v10/applications/{id}/rpc"));
+                if (json?["name"]?.ToString() is { Length: > 0 } name) { appNames[id] = name; Changed?.Invoke(); }
+            }
+            catch { }
         }
-        catch { }
     }
 
     /// The activity for the current song, or null when nothing should be shown.
@@ -151,21 +175,38 @@ public sealed class DiscordPresence : IDisposable
 
     private void Tick()
     {
-        if (!Settings.Enabled || ApplicationId.Length == 0) return;
+        if (!Settings.Enabled) return;
+        var id = ApplicationIdFor(source);
+        if (id.Length == 0)
+        {
+            if (connectionId != null) { connection.Disconnect(); connectionId = null; lastSent = null; sentOnce = false; sendTimer.Stop(); }
+            SetStatus(State.NotConfigured);
+            return;
+        }
+        // Switching to a service with another application ID: the old activity goes away with its connection.
+        if (connectionId != null && connectionId != id)
+        {
+            connection.Disconnect();
+            connectionId = null; lastSent = null; sentOnce = false; sendTimer.Stop();
+            lastAttempt = DateTimeOffset.MinValue; retryDelay = TimeSpan.FromSeconds(5);
+            SetStatus(State.WaitingForDiscord);
+        }
+        if (Status == State.NotConfigured) SetStatus(State.WaitingForDiscord);
         switch (Status)
         {
             case State.Connected:
                 ScheduleSend();
                 break;
             case State.Connecting:
-                if (DateTimeOffset.UtcNow - lastAttempt > TimeSpan.FromSeconds(10)) { connection.Disconnect(); SetStatus(State.WaitingForDiscord); }
+                if (DateTimeOffset.UtcNow - lastAttempt > TimeSpan.FromSeconds(10)) { connection.Disconnect(); connectionId = null; SetStatus(State.WaitingForDiscord); }
                 break;
             default:
                 if (DateTimeOffset.UtcNow - lastAttempt < retryDelay) return;
                 lastAttempt = DateTimeOffset.UtcNow;
                 if (!IsDiscordRunning()) { if (Status != State.Error) SetStatus(State.WaitingForDiscord); return; }
                 SetStatus(State.Connecting);
-                _ = connection.ConnectAsync(ApplicationId);
+                connectionId = id;
+                _ = connection.ConnectAsync(id);
                 break;
         }
     }
@@ -192,7 +233,7 @@ public sealed class DiscordPresence : IDisposable
     private void RefreshStatus()
     {
         if (!Settings.Enabled) Status = State.Off;
-        else if (ApplicationId.Length == 0) Status = State.NotConfigured;
+        else if (ApplicationIdFor(source).Length == 0) Status = State.NotConfigured;
         else if (Status != State.Connected) Status = State.WaitingForDiscord;
     }
 
@@ -211,7 +252,7 @@ public sealed class DiscordPresence : IDisposable
                 ScheduleSend();
                 break;
             case DiscordIpcConnection.Closed closed:
-                lastSent = null; sentOnce = false;
+                lastSent = null; sentOnce = false; connectionId = null;
                 sendTimer.Stop();
                 if (!Settings.Enabled) { SetStatus(State.Off); return; }
                 if (closed.Reason != null)
@@ -262,7 +303,7 @@ public sealed class DiscordPresence : IDisposable
 
     // Lookups
 
-    /// last.fm covers are shared per album; Apple Music artwork can differ per track.
+    /// last.fm covers are shared per album; the music app's artwork can differ per track.
     private string CoverKey(PlayingTrack track, string key) =>
         Settings.CoverSource == DiscordCoverSource.MusicApp ? "app\u001F" + key : (track.Artist + "\u001F" + track.Album).ToLowerInvariant();
 
@@ -273,22 +314,25 @@ public sealed class DiscordPresence : IDisposable
         if (!Settings.Enabled) return;
         var coverKey = CoverKey(track, key);
         var useMusicApp = Settings.CoverSource == DiscordCoverSource.MusicApp;
+        var siteCover = source?.IsBrowser() == true ? browserArtwork : null;
         var needsCover = !coverCache.ContainsKey(coverKey);
         var needsLinks = !linkCache.ContainsKey(key);
         if (!needsCover && !needsLinks) return;
         var cancel = (lookups = new CancellationTokenSource()).Token;
-        _ = LookUpAsync(track, key, coverKey, useMusicApp, needsCover, needsLinks, cancel);
+        _ = LookUpAsync(track, key, coverKey, useMusicApp, siteCover, needsCover, needsLinks, cancel);
     }
 
-    private async Task LookUpAsync(PlayingTrack track, string key, string coverKey, bool useMusicApp, bool needsCover, bool needsLinks, CancellationToken cancel)
+    private async Task LookUpAsync(PlayingTrack track, string key, string coverKey, bool useMusicApp, Uri? siteCover, bool needsCover, bool needsLinks, CancellationToken cancel)
     {
         try
         {
             if (needsCover)
             {
                 Uri? cover = null;
-                if (useMusicApp) cover = await MusicAppCoverAsync(key, cancel);
+                // Discord can show a website's cover straight from its link, so browser tracks don't need an upload.
+                if (useMusicApp) cover = siteCover ?? await MusicAppCoverAsync(key, cancel);
                 if (cover == null && !cancel.IsCancellationRequested) cover = await LastFmCoverAsync(track, cancel);
+                if (cover == null && !useMusicApp) cover = siteCover;
                 if (cover == null || cancel.IsCancellationRequested) return;
                 coverCache[coverKey] = cover;
                 if (trackKey == key && Info != null) { Info = Info with { CoverUrl = cover }; Changed?.Invoke(); Tick(); }
@@ -296,6 +340,7 @@ public sealed class DiscordPresence : IDisposable
             if (needsLinks)
             {
                 var links = await MusicLinksAsync(track, cancel);
+                if (DiscordLinks.SpotifySongLinkUrl(source, trackId) is { } spotifyLink) links = (spotifyLink, links.AppleMusic);
                 if (cancel.IsCancellationRequested) return;
                 linkCache[key] = links;
                 if (trackKey == key && Info != null) { Info = Info with { SongLinkUrl = links.SongLink, AppleMusicUrl = links.AppleMusic }; Changed?.Invoke(); Tick(); }
@@ -304,7 +349,7 @@ public sealed class DiscordPresence : IDisposable
         catch { }
     }
 
-    /// Discord can only show images from a public link, so Apple Music's artwork is uploaded to Litterbox
+    /// Discord can only show images from a public link, so the music app's artwork is uploaded to Litterbox
     /// (it expires after 72 hours).
     private async Task<Uri?> MusicAppCoverAsync(string key, CancellationToken cancel)
     {
@@ -355,7 +400,7 @@ public sealed class DiscordPresence : IDisposable
         form.Add(new StringContent("72h"), "time");
         var file = new ByteArrayContent(jpeg);
         file.Headers.ContentType = new("image/jpeg");
-        form.Add(file, "fileToUpload", "cover.jpg");
+        form.Add(file, "fileToUpload", DiscordLinks.LitterboxFilename(jpeg));
         using var response = await http.PostAsync("https://litterbox.catbox.moe/resources/internals/api.php", form, cancel);
         var text = (await response.Content.ReadAsStringAsync(cancel)).Trim();
         if (!response.IsSuccessStatusCode || !Uri.TryCreate(text, UriKind.Absolute, out var url) || url.Scheme != "https" ||
@@ -369,13 +414,11 @@ public sealed class DiscordPresence : IDisposable
     private async Task<Uri?> LastFmCoverAsync(PlayingTrack track, CancellationToken cancel)
     {
         if (!client.Configured) return null;
-        var candidates = new List<Uri>();
-        if (track.Album.Length > 0)
-            try { candidates = MusicPresentation.ImageUrls((await client.RequestAsync(new() { ["method"] = "album.getInfo", ["artist"] = track.Artist, ["album"] = track.Album }))["album"]?["image"]).ToList(); }
-            catch { }
-        if (candidates.Count == 0)
-            try { candidates = MusicPresentation.ImageUrls((await client.RequestAsync(new() { ["method"] = "track.getInfo", ["artist"] = track.Artist, ["track"] = track.Title }))["track"]?["album"]?["image"]).ToList(); }
-            catch { }
+        var candidates = await CoverCandidatesAsync(track.Artist, track);
+        // A collaboration's album is often filed under the combined credit without a cover (like "Solar Eclipse" by
+        // "Drake & Don Toliver"), while the lead artist's has one. The cover is cached under the original credit.
+        if (candidates.Count == 0 && !cancel.IsCancellationRequested && MetadataCleanup.LeadArtist(track.Artist, Credits) is { } lead)
+            candidates = await CoverCandidatesAsync(lead, track);
         // Prefer a still image that actually loads; Discord fetches the URL itself. last.fm lists the same
         // file at several sizes, so each distinct image is only checked once.
         var checkedFiles = new HashSet<string>();
@@ -395,6 +438,22 @@ public sealed class DiscordPresence : IDisposable
             if (await FetchImageAsync(frozen, cancel) is { } data && DiscordLinks.IsImage(data)) return frozen;
         }
         return animated ?? candidates.FirstOrDefault();
+    }
+
+    /// Your own preserved artist names, so collaborations split the same way as everywhere else.
+    public IEnumerable<string> Credits { get; set; } = [];
+
+    private async Task<List<Uri>> CoverCandidatesAsync(string artist, PlayingTrack track)
+    {
+        if (track.Album.Length > 0)
+            try
+            {
+                var album = MusicPresentation.ImageUrls((await client.RequestAsync(new() { ["method"] = "album.getInfo", ["artist"] = artist, ["album"] = track.Album }))["album"]?["image"]).ToList();
+                if (album.Count > 0) return album;
+            }
+            catch { }
+        try { return MusicPresentation.ImageUrls((await client.RequestAsync(new() { ["method"] = "track.getInfo", ["artist"] = artist, ["track"] = track.Title }))["track"]?["album"]?["image"]).ToList(); }
+        catch { return []; }
     }
 
     private async Task<byte[]?> FetchImageAsync(Uri url, CancellationToken cancel)

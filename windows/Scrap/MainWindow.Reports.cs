@@ -287,7 +287,7 @@ public sealed partial class MainWindow
     /// Bars scaled to the largest value, with the largest one highlighted.
     private static FrameworkElement BarChart(int[] values, Func<int, string> label, Func<int, bool> labeled, int labelSpan, double height)
     {
-        var peak = values.Max();
+        var peak = values.Length > 0 ? values.Max() : 0;
         var peakIndex = peak > 0 ? Array.IndexOf(values, peak) : -1;
         var grid = new Grid { ColumnSpacing = 3, RowSpacing = 4 };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(height) });
@@ -315,7 +315,7 @@ public sealed partial class MainWindow
     }
 
     /// A tag with a bar sized relative to the top tag.
-    private static FrameworkElement TagRow(ReportTag tag)
+    private FrameworkElement TagRow(ReportTag tag)
     {
         var row = new Grid { ColumnSpacing = 10 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
@@ -329,10 +329,11 @@ public sealed partial class MainWindow
         row.Children.Add(track);
         var link = new HyperlinkButton
         {
-            Content = row, NavigateUri = tag.Url, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Foreground = Resource("TextFillColorPrimaryBrush"), Padding = new Thickness(0, 4, 0, 4)
         };
-        ToolTipService.SetToolTip(link, $"Open the {tag.Name} tag on last.fm");
+        link.Click += (_, _) => OpenLink(tag.Url);
+        ToolTipService.SetToolTip(link, $"Open the {tag.Name} tag");
         return link;
     }
 

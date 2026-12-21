@@ -1,12 +1,29 @@
 namespace Scrap;
 
 /// DiscordApplicationId is optional. It's needed for Discord Rich Presence, and its name is shown as "Listening to …" on Discord.
-public sealed record AppConfiguration(string ApiKey, string SharedSecret, string DiscordApplicationId = "")
+/// The per-service Discord IDs are optional too; a service without its own ID uses DiscordApplicationId.
+/// The Spotify client ID and secret are optional. They're only used to look up artist images.
+public sealed record AppConfiguration(string ApiKey, string SharedSecret, string DiscordApplicationId = "", string SpotifyClientId = "", string SpotifyClientSecret = "",
+    string DiscordSpotifyApplicationId = "", string DiscordSoundCloudApplicationId = "", string DiscordYouTubeMusicApplicationId = "",
+    string DiscordUntitledApplicationId = "")
 {
+    /// Reads the keys built into the app from the repo's .env (see EmbedScrapKeys in Scrap.csproj). Missing keys come back empty.
     public static AppConfiguration Load()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, ".env");
-        return Parse(File.Exists(path) ? File.ReadAllText(path) : "");
+        using var stream = typeof(AppConfiguration).Assembly.GetManifestResourceStream("Scrap.Keys");
+        if (stream is null) return Parse("");
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return Parse(Decode(bytes));
+    }
+
+    /// The resource is a 32-byte key followed by the .env contents XORed with it.
+    public static string Decode(byte[] bytes)
+    {
+        if (bytes.Length <= 32) return "";
+        var plain = new byte[bytes.Length - 32];
+        for (var i = 0; i < plain.Length; i++) plain[i] = (byte)(bytes[32 + i] ^ bytes[i % 32]);
+        return System.Text.Encoding.UTF8.GetString(plain).TrimStart('\uFEFF');
     }
 
     public static AppConfiguration Parse(string contents)
@@ -23,6 +40,9 @@ public sealed record AppConfiguration(string ApiKey, string SharedSecret, string
                 value = value[1..^1];
             values[line[..separator].Trim()] = value;
         }
-        return new(values.GetValueOrDefault("LASTFM_API_KEY", ""), values.GetValueOrDefault("LASTFM_SHARED_SECRET", ""), values.GetValueOrDefault("DISCORD_APPLICATION_ID", ""));
+        return new(values.GetValueOrDefault("LASTFM_API_KEY", ""), values.GetValueOrDefault("LASTFM_SHARED_SECRET", ""), values.GetValueOrDefault("DISCORD_APPLICATION_ID", ""),
+            values.GetValueOrDefault("SPOTIFY_CLIENT_ID", ""), values.GetValueOrDefault("SPOTIFY_CLIENT_SECRET", ""),
+            values.GetValueOrDefault("DISCORD_APPLICATION_ID_SPOTIFY", ""), values.GetValueOrDefault("DISCORD_APPLICATION_ID_SOUNDCLOUD", ""),
+            values.GetValueOrDefault("DISCORD_APPLICATION_ID_YOUTUBE_MUSIC", ""), values.GetValueOrDefault("DISCORD_APPLICATION_ID_UNTITLED", ""));
     }
 }

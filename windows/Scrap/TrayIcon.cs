@@ -7,8 +7,8 @@ public sealed class TrayIcon : IDisposable
     private const uint CallbackMessage = 0x8001;
     private readonly nint window;
     private readonly SubclassProc callback;
-    private readonly Action open, quit, settings, requestMenu, tagTrack, tagArtist, toggleDiscord;
-    private readonly Func<bool> discordEnabled;
+    private readonly Action open, quit, settings, requestMenu, tagTrack, tagArtist, toggleDiscord, toggleBrowser;
+    private readonly Func<bool> discordEnabled, browserEnabled;
     private readonly nint icon, idleIcon;
     private bool scrobbling = true;
     private readonly uint taskbarCreated = RegisterWindowMessage("TaskbarCreated");
@@ -17,11 +17,12 @@ public sealed class TrayIcon : IDisposable
     public bool Available { get; private set; }
 
     public TrayIcon(nint window, Action open, Action quit, Action settings, Action requestMenu, Action tagTrack, Action tagArtist,
-        Func<bool> discordEnabled, Action toggleDiscord)
+        Func<bool> discordEnabled, Action toggleDiscord, Func<bool> browserEnabled, Action toggleBrowser)
     {
         this.window = window; this.open = open; this.quit = quit;
         this.settings = settings; this.requestMenu = requestMenu; this.tagTrack = tagTrack; this.tagArtist = tagArtist;
         this.discordEnabled = discordEnabled; this.toggleDiscord = toggleDiscord;
+        this.browserEnabled = browserEnabled; this.toggleBrowser = toggleBrowser;
         callback = WindowProc;
         icon = LoadIcon("Scrap.ico");
         if (icon == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not load the scrap tray icon.");
@@ -110,6 +111,7 @@ public sealed class TrayIcon : IDisposable
             AppendMenu(menu, canTag ? 0u : 1u, 6, "Tag artist…");
             AppendMenu(menu, 0x800, 0, "");
             AppendMenu(menu, discordEnabled() ? 8u : 0u, 10, "Discord Rich Presence");
+            AppendMenu(menu, browserEnabled() ? 8u : 0u, 11, "Browser Scrobbling");
             AppendMenu(menu, 0x800, 0, "");
             AppendMenu(menu, 0, 2, "Quit scrap");
             GetCursorPos(out var point);
@@ -125,6 +127,7 @@ public sealed class TrayIcon : IDisposable
         else if (selected == 5) tagTrack();
         else if (selected == 6) tagArtist();
         else if (selected == 10) toggleDiscord();
+        else if (selected == 11) toggleBrowser();
     }
 
     public void Dispose()

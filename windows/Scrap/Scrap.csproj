@@ -14,16 +14,57 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/Scrap.ico</ApplicationIcon>
-    <Version>1.8.0</Version>
-    <AssemblyVersion>1.8.0.0</AssemblyVersion>
-    <FileVersion>1.8.0.0</FileVersion>
+    <Version>2.1.0</Version>
+    <AssemblyVersion>2.1.0.0</AssemblyVersion>
+    <FileVersion>2.1.0.0</FileVersion>
+    <!-- Program.cs has Main, so Scrap.exe can also run as the browser extension's native messaging host. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.4.0" />
     <None Update="Assets/Scrap.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets/ScrapIdle.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../.env" Link=".env" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('../../.env')" />
+    <None Update="Assets/KofiButton.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="PreservedArtists.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="BrowserExtension/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The Windows App SDK makes .png files Content items, which the None rules above don't reach. -->
+    <Content Update="Assets/KofiButton.png;BrowserExtension/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The keys in the repo's .env are built into Scrap.dll as an obfuscated resource, so no .env ships beside the executable. -->
+  <UsingTask TaskName="ScrapEncodeKeys" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var plain = System.IO.File.Exists(Source) ? System.IO.File.ReadAllBytes(Source) : new byte[0];
+        if (System.IO.File.Exists(Destination))
+        {
+            var old = System.IO.File.ReadAllBytes(Destination);
+            if (old.Length == plain.Length + 32)
+            {
+                var same = true;
+                for (var i = 0; i < plain.Length && same; i++) same = (byte)(old[32 + i] ^ old[i % 32]) == plain[i];
+                if (same) return true;
+            }
+        }
+        var output = new byte[plain.Length + 32];
+        using (var random = System.Security.Cryptography.RandomNumberGenerator.Create()) random.GetBytes(output, 0, 32);
+        for (var i = 0; i < plain.Length; i++) output[32 + i] = (byte)(plain[i] ^ output[i % 32]);
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Destination)));
+        System.IO.File.WriteAllBytes(Destination, output);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="EmbedScrapKeys" BeforeTargets="BeforeBuild">
+    <PropertyGroup><ScrapKeysFile>$(IntermediateOutputPath)scrap.keys</ScrapKeysFile></PropertyGroup>
+    <ScrapEncodeKeys Source="$(MSBuildProjectDirectory)\..\..\.env" Destination="$(ScrapKeysFile)" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(ScrapKeysFile)" LogicalName="Scrap.Keys" />
+      <FileWrites Include="$(ScrapKeysFile)" />
+    </ItemGroup>
+  </Target>
   <Target Name="PublishXamlResources" AfterTargets="Publish">
     <ItemGroup><ScrapXamlResources Include="$(TargetDir)**\*.xbf;$(TargetDir)*.pri" /></ItemGroup>
     <Copy SourceFiles="@(ScrapXamlResources)" DestinationFiles="@(ScrapXamlResources->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />

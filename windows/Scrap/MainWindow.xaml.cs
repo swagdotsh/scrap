@@ -42,9 +42,10 @@ public sealed partial class MainWindow : Window
     private MetadataCleanup cleanup = MetadataCleanup.Defaults;
     private readonly bool backgroundLaunch = Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--background", StringComparison.OrdinalIgnoreCase));
 
-    public MainWindow(string? initialPage = null)
+    public MainWindow(string? initialPage = null, CrashReport? crash = null)
     {
         InitializeComponent();
+        pendingCrash = crash;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Scrap.ico"));
         AppWindow.Resize(new Windows.Graphics.SizeInt32(920, 650));
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
@@ -53,10 +54,21 @@ public sealed partial class MainWindow : Window
             presenter.IsMaximizable = false;
         }
         SystemBackdrop = new MicaBackdrop();
-        InstalledVersion.Text = "scrap " + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "1.8.0");
+        InstalledVersion.Text = "scrap " + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "1.9.0");
         engine.Scrobble += client.Enqueue;
         engine.NowPlaying += track => _ = RunAsync(() => client.NowPlayingAsync(track));
-        client.AccountChanged += () => { engine.Reset(); revision++; if (ready) DispatcherQueue.TryEnqueue(() => { ClearDetails(); if (page == "playing") _ = RunAsync(LoadPageAsync); }); };
+        client.AccountChanged += () =>
+        {
+            engine.Reset(); revision++;
+            remote = null; lastRemoteCheck = DateTimeOffset.MinValue; lastConnectionCheck = DateTimeOffset.MinValue;
+            if (ready) DispatcherQueue.TryEnqueue(() =>
+            {
+                shown = null; ClearDetails(); UpdateStatus(); UpdateConnection();
+                RenderListensSettings(); RefreshPreferredCovers();
+                if (page == "playing") _ = RunAsync(LoadPageAsync);
+                else if (page == "settings") SettingsTabChanged(SettingsTabs, null!);
+            });
+        };
         try
         {
             client.Initialize();
@@ -75,7 +87,6 @@ public sealed partial class MainWindow : Window
             ScrobblingSwitch.IsOn = LocalStore.Load("scrobbling-enabled.json", true);
             client.Paused = !ScrobblingSwitch.IsOn;
             FirstArtistCheck.IsChecked = cleanup.FirstArtistOnly;
-            PreserveArtistsPanel.Visibility = cleanup.FirstArtistOnly ? Visibility.Visible : Visibility.Collapsed;
             AlbumSuffixCheck.IsChecked = cleanup.RemoveAlbumSuffixes;
             AppleMusicEditionCheck.IsChecked = cleanup.RemoveAppleMusicEdition;
             AppleMusicEditionCheck.Visibility = cleanup.RemoveAlbumSuffixes ? Visibility.Visible : Visibility.Collapsed;
@@ -91,9 +102,19 @@ public sealed partial class MainWindow : Window
             AutoInstallUpdates.IsChecked = LocalStore.Load("auto-install-updates.json", false);
             ApplyTheme();
             RefreshCleanupPreview();
+            LoadServices();
         }
         catch (Exception e) { ShowError(e); }
-        try { InitializeDiscord(); }
+        artistImages = new ArtistImages(AppConfiguration.Load()) { Credits = name => MetadataCleanup.CreditedArtists(name, cleanup.ArtistsToPreserve) };
+        pageData = new MusicPageData(Request, () => client.Connected ? client.Username : null);
+        try { InitializeListens(); } catch (Exception e) { ShowError(e); }
+        try { KofiImage.Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "KofiButton.png"))); } catch { }
+        InitializeBrowserScrobbling();
+        RenderPreservedListStatus();
+        PreservedArtistList.Changed += () => DispatcherQueue.TryEnqueue(() => { RenderPreservedListStatus(); if (page == "playing") { revision++; _ = RunAsync(LoadPageAsync); } });
+        _ = RefreshPreservedListAsync(false);
+        try { StartConnectionMonitor(); } catch (Exception e) { ShowError(e); }
+        try { InitializeDiscord(); if (discord != null) discord.Credits = cleanup.ArtistsToPreserve; }
         catch (Exception e) { ShowError(e); }
         try
         {
@@ -113,7 +134,9 @@ public sealed partial class MainWindow : Window
                 () => DispatcherQueue.TryEnqueue(() => OpenTagEditor("track")),
                 () => DispatcherQueue.TryEnqueue(() => OpenTagEditor("artist")),
                 () => discord?.Settings.Enabled == true,
-                () => DispatcherQueue.TryEnqueue(ToggleDiscordFromTray));
+                () => DispatcherQueue.TryEnqueue(ToggleDiscordFromTray),
+                BrowserPlaybackStore.IsEnabled,
+                () => DispatcherQueue.TryEnqueue(() => SetBrowserScrobbling(!BrowserPlaybackStore.IsEnabled())));
         }
         catch (Exception e) { ShowError(e); }
         AppWindow.Closing += (_, args) =>
@@ -132,7 +155,7 @@ public sealed partial class MainWindow : Window
         friendsTimer.Start();
         recentTimer.Tick += async (_, _) => { if (page == "recent" && !closed && !loadingRecent) { loadingRecent = true; try { await RunAsync(LoadPageAsync); } finally { loadingRecent = false; } } };
         recentTimer.Start();
-        notifierTimer.Tick += async (_, _) => { if (notifier != null && !closed) await notifier.RefreshAsync(); };
+        notifierTimer.Tick += async (_, _) => { if (closed) return; RefreshPreferredCovers(); if (notifier != null) await notifier.RefreshAsync(); };
         notifierTimer.Start();
         reportTimer.Tick += (_, _) => { if (closed) return; try { notifier?.CheckWeeklyReport(); WeeklyReportNote.Text = ReportSchedule.Description(DateTimeOffset.UtcNow, TimeZoneInfo.Local); } catch (Exception ex) { ShowError(ex); } };
         reportTimer.Start();
@@ -142,8 +165,11 @@ public sealed partial class MainWindow : Window
         {
             closed = true; timer.Stop(); friendsTimer.Stop(); recentTimer.Stop(); notifierTimer.Stop(); reportTimer.Stop(); updateTimer.Stop(); engine.Suspend();
             foreach (var gallery in galleries.Values) if (!gallery.IsClosed) gallery.Close();
-            notifier?.Dispose(); discord?.Dispose(); tray?.Dispose(); client.Dispose(); artworkHttp.Dispose();
+            if (musicPages is { IsClosed: false }) musicPages.Close();
+            openBrowserSettings?.Dispose();
+            notifier?.Dispose(); discord?.Dispose(); tray?.Dispose(); client.Dispose(); artworkHttp.Dispose(); artistImages.Dispose();
         };
+        RootGrid.Loaded += (_, _) => { if (!backgroundLaunch) DispatcherQueue.TryEnqueue(() => _ = ShowCrashReportAsync()); };
         UpdateStatus();
         if (DailyUpdateCheck.IsChecked == true) _ = CheckDailyUpdateAsync();
         if (notifier != null) _ = notifier.RefreshAsync();
@@ -154,6 +180,8 @@ public sealed partial class MainWindow : Window
 
     private void SelectPage(string tag)
     {
+        if (tag == "browser") { ShowBrowserSettings(); return; }
+        if (tag == "settings") { Navigation.SelectedItem = Navigation.SettingsItem; return; }
         if (Navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag?.ToString() == tag) is { } item)
             Navigation.SelectedItem = item;
     }
@@ -163,6 +191,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Show();
         if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter) presenter.Restore();
         Activate();
+        if (pendingCrash != null) _ = ShowCrashReportAsync();
     }
 
     private async void Tick(object? sender, object e)
@@ -173,28 +202,37 @@ public sealed partial class MainWindow : Window
         {
             var sample = await listener.ReadAsync();
             if (closed) return;
-            var changed = current?.Title != sample.Track?.Title || current?.Artist != sample.Track?.Artist || current?.Album != sample.Track?.Album;
+            var wasPlaying = deviceIsPlaying && current != null;
             current = sample.Track;
             deviceIsPlaying = sample.Playing;
             engine.Update(client.Connected ? current : null, sample.Playing && !client.Paused && client.Connected, DateTimeOffset.UtcNow, sample.Restarted);
-            discord?.Update(current, sample.Playing, listener.Position, listener.Thumbnail);
+            discord?.Update(current, sample.Playing, listener.Position, listener.Thumbnail, listener.Source, listener.ArtworkUrl, listener.TrackId);
+            if (BrowserTabVisible) RenderBrowserStatus();
             tray?.SetScrobbling(current != null && sample.Playing && client.Connected && !client.Paused);
             if (DiscordTabVisible) UpdateDiscordPreviewClock();
-            TrackTitle.Text = current == null ? "Nothing playing" : current.OriginalTitle ?? current.Title;
-            ArtistName.Text = current == null ? "Play something in Apple Music." : ScrobbleLabel(current.OriginalArtist, current.Artist);
-            AlbumName.Text = current == null ? "" : ScrobbleLabel(current.OriginalAlbum, current.Album);
-            AlbumSeparator.Text = string.IsNullOrEmpty(current?.Album) ? "" : " - ";
-            TitleNote.Text = current?.OriginalTitle is { } originalTitle && originalTitle != current.Title ? "\nScrobbling the title as " + current.Title : "";
+            PollRemote(wasPlaying);
+            CheckConnectionIfDue();
+            var (next, isRemote) = ShownTrack();
+            var changed = !SameTrack(shown, next) || isRemote != shownRemote;
+            shown = next; shownRemote = isRemote;
+            ShowSource();
+            TrackTitle.Text = shown == null ? "Nothing playing" : shown.OriginalTitle ?? shown.Title;
+            ArtistName.Text = shown == null
+                ? services.AnyAppEnabled || BrowserPlaybackStore.IsEnabled() ? "Play something in an enabled music app or site." : "Turn on a music app in Settings > Services."
+                : ScrobbleLabel(shown.OriginalArtist, shown.Artist);
+            AlbumName.Text = shown == null ? "" : ScrobbleLabel(shown.OriginalAlbum, shown.Album);
+            AlbumSeparator.Text = string.IsNullOrEmpty(shown?.Album) ? "" : " - ";
+            TitleNote.Text = shown?.OriginalTitle is { } originalTitle && originalTitle != shown.Title ? "\nScrobbling the title as " + shown.Title : "";
             if (changed)
             {
-                SongLink.NavigateUri = current == null ? null : MusicPresentation.TrackUrl(current.Artist, current.Title);
-                ArtistLink.NavigateUri = current == null ? null : MusicPresentation.ArtistUrl(current.Artist);
-                AlbumLink.NavigateUri = current == null || current.Album.Length == 0 ? null : MusicPresentation.AlbumUrl(current.Artist, current.Album);
+                songUrl = shown == null ? null : MusicPresentation.TrackUrl(shown.Artist, shown.Title);
+                artistUrl = shown == null ? null : MusicPresentation.ArtistUrl(shown.Artist);
+                albumUrl = shown == null || shown.Album.Length == 0 ? null : MusicPresentation.AlbumUrl(shown.Artist, shown.Album);
                 TrackLoved.Visibility = Visibility.Collapsed;
-                if (current is { } lovedTrack && client.Connected) _ = RefreshLovedStateAsync(lovedTrack);
+                if (shown is { } lovedTrack && client.Connected) _ = RefreshLovedStateAsync(lovedTrack);
             }
-            Progress.Value = current?.Duration is > 30 ? Math.Min(1, engine.PlayedSeconds / Math.Min(240, current.Duration.Value / 2)) : 0;
-            PlaybackStatus.Text = current == null ? "Waiting for a media session…" : !client.Connected ? "Connect last.fm below to scrobble." : client.Paused ? "Scrobbling paused" : !sample.Playing ? "Playback paused" : current.Duration == null ? "Duration unavailable — this track cannot be scrobbled yet." : current.Duration <= 30 ? "Tracks of 30 seconds or less are not scrobbled." : engine.Submitted ? "Scrobble queued or submitted" : $"{engine.PlayedSeconds:0} seconds listened";
+            Progress.Value = !shownRemote && current?.Duration is > 30 ? Math.Min(1, engine.PlayedSeconds / Math.Min(240, current.Duration.Value / 2)) : 0;
+            PlaybackStatus.Text = shownRemote ? "Playing from another scrobbler, according to last.fm." : current == null ? "Waiting for a media session…" : !client.Connected ? "Connect last.fm below to scrobble." : client.Paused ? "Scrobbling paused" : !sample.Playing ? "Playback paused" : current.Duration == null ? "Duration unavailable — this track cannot be scrobbled yet." : current.Duration <= 30 ? "Tracks of 30 seconds or less are not scrobbled." : engine.Submitted ? "Scrobble queued or submitted" : $"{engine.PlayedSeconds:0} seconds listened";
             if (changed) { ClearDetails(); if (page == "playing") { revision++; _ = RunAsync(LoadPageAsync); } }
             if (DateTimeOffset.UtcNow - lastRetry > TimeSpan.FromSeconds(60) && !actionBusy)
             {
@@ -223,7 +261,11 @@ public sealed partial class MainWindow : Window
     private void UpdateStatus()
     {
         var status = $"{client.Status}  ·  {client.PendingCount} pending";
-        AccountStatus.Text = MainAccountStatus.Text = status;
+        AccountStatus.Text = status;
+        // The connection line at the bottom right already says "Connected as …", so only show this line when it adds something.
+        var routine = client.Connected && client.Status == $"Connected as {client.Username}.";
+        MainAccountStatus.Text = !routine ? status : client.PendingCount > 0 ? $"{client.PendingCount} pending" : "";
+        MainAccountStatus.Visibility = MainAccountStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!client.Connected)
         {
             AccountInfo.Text = "Not connected to last.fm";
@@ -238,16 +280,19 @@ public sealed partial class MainWindow : Window
             AccountProfileLink.Visibility = Visibility.Collapsed;
             accountInfoOwner = client.Username;
         }
-        MainAccountControls.Visibility = page == "settings" ? Visibility.Collapsed : Visibility.Visible;
-        MainConnectButton.Visibility = ConnectButton.Visibility = client.Connected || client.PendingToken != null ? Visibility.Collapsed : Visibility.Visible;
-        MainConnectButton.IsEnabled = ConnectButton.IsEnabled = client.Configured;
+        // Like the Mac app, the main window only shows account buttons while you aren't connected; Sign out is in Settings.
+        MainAccountControls.Visibility = page == "settings" || client.Connected ? Visibility.Collapsed : Visibility.Visible;
+        MainConnectButton.Visibility = client.Connected || client.PendingToken != null ? Visibility.Collapsed : Visibility.Visible;
+        MainConnectButton.IsEnabled = client.Configured && client.CanAddAccount;
+        RenderAccounts();
         MainApproveButton.Visibility = ApproveButton.Visibility = client.PendingToken != null ? Visibility.Visible : Visibility.Collapsed;
-        MainSignOutButton.Visibility = SignOutButton.Visibility = client.Connected ? Visibility.Visible : Visibility.Collapsed;
+        SignOutButton.Visibility = client.Connected ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void SettingsTabChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ready) return;
+        if (BrowserTabVisible) { RenderBrowserStatus(); return; }
         if (DiscordTabVisible)
         {
             RenderDiscordStatus();
@@ -291,6 +336,8 @@ public sealed partial class MainWindow : Window
         ResultsPanel.Visibility = page is "reports" or "recent" or "profile" or "friends" ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.Visibility = page == "settings" ? Visibility.Collapsed : Visibility.Visible;
         if (DiscordTabVisible) { RenderDiscordStatus(); RenderDiscordPreview(); }
+        if (BrowserTabVisible) RenderBrowserStatus();
+        if (page == "settings") { RenderTiltNote(); RenderListensSettings(); }
         await RunAsync(LoadPageAsync);
     }
 
@@ -304,14 +351,22 @@ public sealed partial class MainWindow : Window
     private async void Approve(object sender, RoutedEventArgs e) => await UserActionAsync(async () => { await client.CompleteAuthAsync(); await client.RetryAsync(); });
     private async void SignOut(object sender, RoutedEventArgs e) => await UserActionAsync(() => { client.SignOut(); TrackDetails.Text = ""; ResultsPanel.Children.Clear(); return Task.CompletedTask; });
     private async void Retry(object sender, RoutedEventArgs e) => await UserActionAsync(client.RetryAsync);
-    private async void Love(object sender, RoutedEventArgs e) { if (current is { } track) { await UserActionAsync(() => client.LoveAsync(track, true)); await RefreshLovedStateAsync(track); } }
-    private async void Unlove(object sender, RoutedEventArgs e) { if (current is { } track) { await UserActionAsync(() => client.LoveAsync(track, false)); await RefreshLovedStateAsync(track); } }
-    private async void OpenTrack(object sender, RoutedEventArgs e) { if (current is { } track) await RunAsync(async () => { await Launcher.LaunchUriAsync(new Uri($"https://www.last.fm/music/{Uri.EscapeDataString(track.Artist)}/_/{Uri.EscapeDataString(track.Title)}")); }); }
-    private async void TagTrack(object sender, RoutedEventArgs e) { if (current is { } track) await EditTagsAsync("track", track, track.Artist); }
-    private async void TagArtist(object sender, RoutedEventArgs e) { if (current is { } track) await EditTagsAsync("artist", track, track.Artist); }
+    private async void Love(object sender, RoutedEventArgs e) { if (shown is { } track) { await UserActionAsync(() => client.LoveAsync(track, true)); await RefreshLovedStateAsync(track); } }
+    private async void Unlove(object sender, RoutedEventArgs e) { if (shown is { } track) { await UserActionAsync(() => client.LoveAsync(track, false)); await RefreshLovedStateAsync(track); } }
+    private async void OpenTrack(object sender, RoutedEventArgs e) { if (shown is { } track) await RunAsync(async () => { await Launcher.LaunchUriAsync(new Uri($"https://www.last.fm/music/{Uri.EscapeDataString(track.Artist)}/_/{Uri.EscapeDataString(track.Title)}")); }); }
+
+    private Uri? songUrl, artistUrl, albumUrl;
+
+    private void NowPlayingLinkClicked(Microsoft.UI.Xaml.Documents.Hyperlink sender, Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs args)
+    {
+        var url = sender == SongLink ? songUrl : sender == ArtistLink ? artistUrl : albumUrl;
+        if (url != null) OpenLink(url);
+    }
+    private async void TagTrack(object sender, RoutedEventArgs e) { if (shown is { } track) await EditTagsAsync("track", track, track.Artist); }
+    private async void TagArtist(object sender, RoutedEventArgs e) { if (shown is { } track) await EditTagsAsync("artist", track, track.Artist); }
     private void OpenTagEditor(string kind)
     {
-        if (current is not { } track || !client.Connected) return;
+        if (shown is not { } track || !client.Connected) return;
         RestoreFromTray();
         _ = EditTagsAsync(kind, track, track.Artist);
     }
@@ -357,13 +412,13 @@ public sealed partial class MainWindow : Window
             PreservedArtistsBox.Text.Split(Environment.NewLine, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
             AppleMusicEditionCheck.IsChecked == true, FeaturedArtistsCheck.IsChecked == true);
         AppleMusicEditionCheck.Visibility = cleanup.RemoveAlbumSuffixes ? Visibility.Visible : Visibility.Collapsed;
-        PreserveArtistsPanel.Visibility = cleanup.FirstArtistOnly ? Visibility.Visible : Visibility.Collapsed;
         listener.Cleanup = cleanup;
+        if (discord != null) discord.Credits = cleanup.ArtistsToPreserve;
         try { LocalStore.Save("metadata-cleanup.json", cleanup); }
         catch (Exception ex) { ShowError(ex); }
         RefreshCleanupPreview();
         engine.Reset();
-        current = null;
+        current = null; shown = null;
     }
     private void NotificationPreferencesChanged(object sender, RoutedEventArgs e)
     {
@@ -371,6 +426,7 @@ public sealed partial class MainWindow : Window
         notifier.Milestones = MilestonesCheck.IsChecked == true;
         notifier.NewArtists = NewArtistsCheck.IsChecked == true;
         notifier.WeeklyReports = WeeklyReportCheck.IsChecked == true;
+        notifier.ListensReminders = ListensReminderCheck.IsChecked == true;
         try { notifier.SavePreferences(); } catch (Exception ex) { ShowError(ex); }
     }
     private async void ArtworkPreferencesChanged(object sender, RoutedEventArgs e)
@@ -378,11 +434,13 @@ public sealed partial class MainWindow : Window
         if (!ready) return;
         animatedCovers = AnimatedCoversCheck.IsChecked == true;
         preferAnimatedCovers = PreferAnimatedCoversCheck.IsChecked == true;
+        lastFmArtwork = LastFmArtworkCheck.IsChecked == true;
         PreferAnimatedCoversCheck.IsEnabled = animatedCovers;
         try
         {
             LocalStore.Save("animated-album-covers.json", animatedCovers);
             LocalStore.Save("prefer-animated-covers.json", preferAnimatedCovers);
+            LocalStore.Save("lastfm-now-playing-artwork.json", lastFmArtwork);
             var version = ++revision;
             AlbumArtwork.Source = null;
             await RunAsync(() => LoadDetailsAsync(version));
@@ -414,7 +472,7 @@ public sealed partial class MainWindow : Window
 
     private async void ShareTrack(object sender, RoutedEventArgs e)
     {
-        if (current is not { } track) return;
+        if (shown is not { } track) return;
         await RunAsync(() => { ShareSheet.Show(WinRT.Interop.WindowNative.GetWindowHandle(this), MusicPresentation.TrackUrl(track.Artist, track.Title), track.Title); return Task.CompletedTask; });
     }
 
@@ -423,7 +481,7 @@ public sealed partial class MainWindow : Window
         try
         {
             var loved = await client.IsLovedAsync(track);
-            if (!closed && current == track) TrackLoved.Visibility = loved ? Visibility.Visible : Visibility.Collapsed;
+            if (!closed && shown == track) TrackLoved.Visibility = loved ? Visibility.Visible : Visibility.Collapsed;
         }
         catch { }
     }

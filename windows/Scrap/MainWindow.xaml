@@ -20,9 +20,17 @@
                 <Grid><FontIcon Glyph="&#xE8D6;" FontSize="44"/><Image x:Name="AlbumArtwork" Stretch="UniformToFill" AutomationProperties.Name="Album artwork"/></Grid>
               </Border>
                 <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center">
-                  <TextBlock FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"><Hyperlink x:Name="SongLink" Foreground="{ThemeResource TextFillColorPrimaryBrush}" UnderlineStyle="None"><Run x:Name="TrackTitle" Text="Nothing playing"/></Hyperlink></TextBlock>
-                  <TextBlock TextWrapping="Wrap" FontStyle="Italic" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                    <Hyperlink x:Name="ArtistLink" Foreground="{ThemeResource TextFillColorSecondaryBrush}" UnderlineStyle="None"><Run x:Name="ArtistName"/></Hyperlink><Run x:Name="AlbumSeparator"/><Hyperlink x:Name="AlbumLink" Foreground="{ThemeResource TextFillColorSecondaryBrush}" UnderlineStyle="None"><Run x:Name="AlbumName"/></Hyperlink><Run x:Name="TitleNote" FontStyle="Normal"/>
+                  <StackPanel x:Name="SourcePanel" Spacing="2" Visibility="Collapsed">
+                    <StackPanel x:Name="SourceLine" Orientation="Horizontal" Spacing="4">
+                      <TextBlock Text="Now playing from" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                      <ContentControl x:Name="SourceIcon" VerticalAlignment="Center" IsTabStop="False"/>
+                      <TextBlock x:Name="SourceName" FontSize="12" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="SourceNote" FontSize="12" TextWrapping="Wrap" Visibility="Collapsed" Text="Reported from last.fm. This isn't coming from scrap." Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
+                  </StackPanel>
+                  <TextBlock FontSize="28" FontWeight="SemiBold" TextWrapping="Wrap"><Hyperlink x:Name="SongLink" Foreground="{ThemeResource TextFillColorPrimaryBrush}" UnderlineStyle="None" Click="NowPlayingLinkClicked"><Run x:Name="TrackTitle" Text="Nothing playing"/></Hyperlink></TextBlock>
+                  <TextBlock TextWrapping="Wrap" FontSize="16" FontStyle="Italic" Foreground="{ThemeResource TextFillColorSecondaryBrush}">
+                    <Hyperlink x:Name="ArtistLink" Foreground="{ThemeResource TextFillColorSecondaryBrush}" UnderlineStyle="None" Click="NowPlayingLinkClicked"><Run x:Name="ArtistName"/></Hyperlink><Run x:Name="AlbumSeparator"/><Hyperlink x:Name="AlbumLink" Foreground="{ThemeResource TextFillColorSecondaryBrush}" UnderlineStyle="None" Click="NowPlayingLinkClicked"><Run x:Name="AlbumName"/></Hyperlink><Run x:Name="TitleNote" FontStyle="Normal"/>
                   </TextBlock>
                 </StackPanel>
               </Grid>
@@ -33,7 +41,10 @@
               <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Tag track…" Click="TagTrack"/><Button Content="Tag artist…" Click="TagArtist"/></StackPanel>
               <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="TrackTags" Orientation="Horizontal" Spacing="6"/></ScrollViewer>
               <StackPanel x:Name="ArtistSection" Spacing="10" Visibility="Collapsed">
-                <TextBlock x:Name="ArtistHeading" FontSize="22" FontWeight="SemiBold"/>
+                <ScrollViewer x:Name="ArtistTabsScroll" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed">
+                  <SelectorBar x:Name="ArtistTabs" SelectionChanged="ArtistTabChanged" AutomationProperties.Name="Artist"/>
+                </ScrollViewer>
+                <TextBlock x:Name="ArtistHeading" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <Image x:Name="ArtistPortrait" Width="112" Height="112" HorizontalAlignment="Left" Stretch="UniformToFill" Visibility="Collapsed" AutomationProperties.Name="Artist portrait"/>
                 <TextBlock x:Name="ArtistBiography" TextWrapping="Wrap"/>
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollBarVisibility="Disabled"><StackPanel x:Name="ArtistTags" Orientation="Horizontal" Spacing="6"/></ScrollViewer>
@@ -58,6 +69,15 @@
                     <StackPanel Spacing="2"><CheckBox x:Name="MilestonesCheck" Content="Milestones" IsChecked="True" Click="NotificationPreferencesChanged"/><TextBlock x:Name="MilestonesNote" Margin="28,0,0,0" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
                     <StackPanel Spacing="2"><CheckBox x:Name="NewArtistsCheck" Content="New artist discovered" IsChecked="True" Click="NotificationPreferencesChanged"/><TextBlock Text="When you scrobble an artist for the first time." Margin="28,0,0,0" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
                     <StackPanel Spacing="2"><CheckBox x:Name="WeeklyReportCheck" Content="Reports" IsChecked="True" Click="NotificationPreferencesChanged"/><TextBlock x:Name="WeeklyReportNote" Margin="28,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+                    <TextBlock Text="Your listens" FontWeight="SemiBold"/>
+                    <StackPanel Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="ListensScanButton" Content="Scan library" Click="ScanListens"/>
+                        <TextBlock x:Name="ListensScannedText" VerticalAlignment="Center" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                      </StackPanel>
+                      <TextBlock Text="Looks through your last.fm library to count every play that features an artist, like “A &amp; B” or “(feat. B)”, plus albums Apple Music credits to several artists and songs scrobbled with or without “(feat. …)”. Shows up on artist, album and song pages." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2"><CheckBox x:Name="ListensReminderCheck" Content="Refresh reminders" IsChecked="True" Click="NotificationPreferencesChanged"/><TextBlock Text="Reminds you to rescan every 2 weeks." Margin="28,0,0,0" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
                     <TextBlock Text="Appearance" FontWeight="SemiBold"/><ComboBox x:Name="ThemeChoice" SelectionChanged="ThemeChanged"><ComboBoxItem Content="System"/><ComboBoxItem Content="Light"/><ComboBoxItem Content="Dark"/></ComboBox>
                     <TextBlock Text="Scrobble metadata cleanup" FontWeight="SemiBold"/>
                     <CheckBox x:Name="FirstArtistCheck" Content="Use the first artist only" Click="CleanupChanged"/>
@@ -67,9 +87,31 @@
                     <TextBlock Text="Album artwork" FontWeight="SemiBold"/>
                     <CheckBox x:Name="AnimatedCoversCheck" Content="Animate Now Playing album covers" IsChecked="True" Click="ArtworkPreferencesChanged"/>
                     <CheckBox x:Name="PreferAnimatedCoversCheck" Content="Prefer animated covers when available" Margin="20,0,0,0" Click="ArtworkPreferencesChanged"/>
-                    <StackPanel x:Name="PreserveArtistsPanel" Spacing="6" Visibility="Collapsed"><TextBlock Text="Artists to preserve (one per line)"/><TextBox x:Name="PreservedArtistsBox" AcceptsReturn="True" MinHeight="72" PlaceholderText="Earth, Wind &amp; Fire" TextChanged="PreservedArtistsChanged"/></StackPanel>
+                    <StackPanel Spacing="2"><CheckBox x:Name="TiltArtworkCheck" Content="Tilt artwork" IsChecked="True" Click="TiltPreferenceChanged"/><TextBlock x:Name="TiltArtworkNote" Margin="28,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+                    <StackPanel Spacing="2"><CheckBox x:Name="LastFmArtworkCheck" Content="last.fm artwork in Now Playing" Click="ArtworkPreferencesChanged"/><TextBlock Text="Shows the album cover from last.fm instead of the one from your music app or browser. Falls back to that one when last.fm doesn't have a cover." Margin="28,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+                    <StackPanel x:Name="PreserveArtistsPanel" Spacing="6">
+                      <TextBlock Text="Your own artist names to keep intact (one per line)"/>
+                      <TextBox x:Name="PreservedArtistsBox" AcceptsReturn="True" MinHeight="72" PlaceholderText="Earth, Wind &amp; Fire" TextChanged="PreservedArtistsChanged"/>
+                      <TextBlock Text="Used with the shared list below when splitting collaborations like “Drake, Future &amp; Molly Santana”, and by “Use the first artist only”. When several names match, the longest wins." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Shared preserved artist list" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="PreservedListStatus" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="PreservedListCheckButton" Content="Check for updates now" Click="CheckPreservedList"/>
+                        <Button Content="View the list" Click="ViewPreservedList"/>
+                      </StackPanel>
+                      <HyperlinkButton Content="Suggest a name on GitHub" NavigateUri="https://github.com/swagdotsh/scrap/blob/main/scrap/PreservedArtists.txt" Padding="0"/>
+                    </StackPanel>
                     <TextBlock x:Name="CleanupPreview" TextWrapping="Wrap" Opacity="0.75"/>
                     <Button Content="Retry pending scrobbles" Click="Retry" HorizontalAlignment="Left" />
+                    <StackPanel Spacing="8" Margin="0,8,0,0">
+                      <TextBlock Text="Support development" FontWeight="SemiBold"/>
+                      <TextBlock Text="scrap is free. If you'd like to support it, you can buy me a coffee on Ko-fi." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                      <HyperlinkButton NavigateUri="https://ko-fi.com/zekkie" Padding="0" AutomationProperties.Name="Buy me a coffee on Ko-fi" ToolTipService.ToolTip="ko-fi.com/zekkie">
+                        <Image x:Name="KofiImage" Height="36" Stretch="Uniform"/>
+                      </HyperlinkButton>
+                    </StackPanel>
                   </StackPanel></ScrollViewer>
                 </TabViewItem>
                 <TabViewItem Header="last.fm Accounts">
@@ -81,13 +123,62 @@
                     <StackPanel x:Name="AccountControls" Orientation="Horizontal" Spacing="8">
                       <Button x:Name="ConnectButton" Content="Connect last.fm" Click="Connect"/>
                       <Button x:Name="ApproveButton" Content="I've approved it" Click="Approve" Visibility="Collapsed"/>
+                      <Button x:Name="CancelAuthButton" Content="Cancel" Click="CancelAuth" Visibility="Collapsed"/>
                       <Button x:Name="SignOutButton" Content="Sign out" Click="SignOut" Visibility="Collapsed"/>
                     </StackPanel>
                     <TextBlock x:Name="AccountStatus" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock x:Name="SavedAccountsHeading" Text="Saved accounts" FontWeight="SemiBold"/>
+                    <StackPanel x:Name="AccountsList" Spacing="6"/>
+                    <TextBlock x:Name="AccountsNote" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <Button x:Name="RemoveAllAccountsButton" Content="Remove all accounts…" Click="RemoveAllAccounts" HorizontalAlignment="Left"/>
                   </StackPanel></ScrollViewer>
                 </TabViewItem>
                 <TabViewItem Header="Services">
-                  <StackPanel Spacing="10" Margin="12"><TextBlock Text="Spotify" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="Spotify support is coming soon." TextWrapping="Wrap"/></StackPanel>
+                  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Spacing="14" Margin="8,12">
+                    <TextBlock Text="Scrobble music from" FontWeight="SemiBold"/>
+                    <StackPanel Spacing="2"><CheckBox x:Name="AppleMusicServiceCheck" Content="Apple Music" Click="ServicesChanged"/><TextBlock Text="Apple Music for Windows from the Microsoft Store." Margin="28,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+                    <StackPanel Spacing="2"><CheckBox x:Name="SpotifyServiceCheck" Content="Spotify" Click="ServicesChanged"/><TextBlock Text="The Spotify desktop app. Off by default so it doesn't duplicate Spotify's own last.fm connection; if you've connected last.fm in Spotify, leave this off or disconnect it there." Margin="28,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+                    <StackPanel Spacing="2"><CheckBox x:Name="ITunesServiceCheck" Content="iTunes" Click="ServicesChanged"/><TextBlock Text="iTunes for Windows. scrap reads it through iTunes' scripting interface while iTunes is open, and never opens iTunes itself." Margin="28,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></StackPanel>
+                    <TextBlock Text="When more than one app is open, scrap follows the one that's playing. To scrobble SoundCloud, YouTube and other sites, see Browser Scrobbling." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                  </StackPanel></ScrollViewer>
+                </TabViewItem>
+                <TabViewItem x:Name="BrowserTab" Header="Browser Scrobbling">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Spacing="14" Margin="8,12">
+                    <StackPanel Spacing="4">
+                      <ToggleSwitch x:Name="BrowserScrobblingSwitch" Header="Scrobble from your browser" OnContent="On" OffContent="Off" Toggled="BrowserScrobblingToggled"/>
+                      <TextBlock Text="For Chrome, Edge and Firefox. You can also turn this off from scrap's button in the browser toolbar, or by right-clicking scrap in the tray." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                    <StackPanel x:Name="BrowserSitesPanel" Spacing="6">
+                      <CheckBox x:Name="SoundCloudServiceCheck" Content="SoundCloud" Click="ServicesChanged"/>
+                      <CheckBox x:Name="YouTubeMusicServiceCheck" Content="YouTube Music" Click="ServicesChanged"/>
+                      <CheckBox x:Name="YouTubeServiceCheck" Content="YouTube" Click="ServicesChanged"/>
+                      <StackPanel Margin="28,0,0,0" Spacing="4">
+                        <CheckBox x:Name="AnyYouTubeVideoCheck" Content="Scrobble any video anyway" Click="ServicesChanged"/>
+                        <TextBlock x:Name="AnyYouTubeVideoWarning" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCautionBrush}" Text="⚠ Every YouTube video you watch for long enough will be scrobbled, including podcasts, vlogs and other videos that aren't music. The channel name is used as the artist unless the title reads “Artist - Title”."/>
+                      </StackPanel>
+                      <CheckBox x:Name="SpotifyWebServiceCheck" Content="Spotify (open.spotify.com)" Click="ServicesChanged"/>
+                      <CheckBox x:Name="AppleMusicWebServiceCheck" Content="Apple Music (music.apple.com)" Click="ServicesChanged"/>
+                      <CheckBox x:Name="UntitledWebServiceCheck" Content="[untitled] (untitled.stream)" Click="ServicesChanged"/>
+                    </StackPanel>
+                    <Grid ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions><Ellipse x:Name="BrowserStatusDot" Width="8" Height="8" Margin="0,5,0,0" VerticalAlignment="Top"/><TextBlock x:Name="BrowserStatusText" Grid.Column="1" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/></Grid>
+                    <TextBlock Text="Set up" FontWeight="SemiBold"/>
+                    <StackPanel Spacing="6">
+                      <TextBlock TextWrapping="Wrap" Text="Chrome or Edge: open chrome://extensions (or edge://extensions), turn on Developer mode, choose Load unpacked, and pick scrap's BrowserExtension folder."/>
+                      <TextBlock TextWrapping="Wrap" Text="Firefox: open about:debugging#/runtime/this-firefox, choose Load Temporary Add-on…, and pick manifest.json in the same folder. Then, in about:addons, open scrap → Permissions and allow the sites. Firefox removes extensions that aren't signed when it quits, so load it again after restarting Firefox."/>
+                      <TextBlock TextWrapping="Wrap" Text="Then play something on a supported site, and keep scrap running while you listen. Open scrap once after moving or updating it so your browser can find it."/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Content="Open extension folder" Click="OpenExtensionFolder"/>
+                      <Button x:Name="CopyExtensionPathButton" Content="Copy folder path" Click="CopyExtensionPath"/>
+                    </StackPanel>
+                    <TextBlock Text="Good to know" FontWeight="SemiBold"/>
+                    <StackPanel Spacing="6">
+                      <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="YouTube scrobbles auto-generated songs and videos from Official Artist Channels, using the channel as the artist. Other videos are only scrobbled when the title reads “Artist - Title”, unless Scrobble any video anyway is on. Tags like (Official Video) and (Lyrics) are removed."/>
+                      <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="SoundCloud titles written as “Artist - Title” are split into artist and title. Other tracks use the uploader's name as the artist."/>
+                      <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="If Spotify is already connected to last.fm, it scrobbles the web player too, so Spotify is off here by default."/>
+                      <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Ads are skipped on YouTube and YouTube Music. When several tabs are open, the one that's playing is scrobbled."/>
+                    </StackPanel>
+                  </StackPanel></ScrollViewer>
                 </TabViewItem>
                 <TabViewItem Header="Discord">
                   <Grid ColumnSpacing="16" Margin="8,12">
@@ -110,8 +201,8 @@
                       <TextBlock Text="Display" FontWeight="SemiBold"/>
                       <CheckBox x:Name="DiscordCoverCheck" Content="Show the album cover"/>
                       <StackPanel x:Name="DiscordCoverOptions" Spacing="4" Margin="28,0,0,0">
-                        <ComboBox x:Name="DiscordCoverChoice" Header="Cover from"><ComboBoxItem Content="last.fm"/><ComboBoxItem Content="Apple Music (your artwork)"/></ComboBox>
-                        <TextBlock x:Name="DiscordCoverNote" Text="Uses the artwork Apple Music shows, including custom covers. Discord can only show covers from a web link, so the artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Falls back to last.fm when a song has no artwork." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        <ComboBox x:Name="DiscordCoverChoice" Header="Cover from"><ComboBoxItem Content="last.fm"/><ComboBoxItem Content="Music app (your artwork)"/></ComboBox>
+                        <TextBlock x:Name="DiscordCoverNote" Text="Uses the artwork Apple Music, Spotify or iTunes shows, including custom covers. Discord can only show covers from a web link, so the artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Songs from your browser use the cover or thumbnail the site shows, without uploading it. Falls back to last.fm when a song has no artwork." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                       </StackPanel>
                       <CheckBox x:Name="DiscordTimeCheck" Content="Show the time bar"/>
                       <CheckBox x:Name="DiscordLinksCheck" Content="Link the track, artist and album to last.fm"/>
@@ -136,6 +227,9 @@
                     <CheckBox x:Name="DailyUpdateCheck" Content="Check for updates daily" IsChecked="True" Click="UpdatePreferencesChanged"/>
                     <CheckBox x:Name="AutoInstallUpdates" Content="Automatically install verified updates" Click="UpdatePreferencesChanged"/>
                     <TextBlock x:Name="UpdateCheckStatus" TextWrapping="Wrap" Opacity="0.75"/>
+                    <TextBlock Text="Crash reports" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                    <TextBlock Text="If scrap quits unexpectedly, it shows a report the next time it opens. Nothing is sent automatically." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    <Button Content="Show crash reports" Click="ShowCrashReports" HorizontalAlignment="Left"/>
                   </StackPanel>
                 </TabViewItem>
               </TabView>
@@ -147,11 +241,25 @@
           <StackPanel x:Name="MainAccountControls" Orientation="Horizontal" Spacing="8">
             <Button x:Name="MainConnectButton" Content="Connect last.fm" Click="Connect"/>
             <Button x:Name="MainApproveButton" Content="I've approved it" Click="Approve" Visibility="Collapsed"/>
-            <Button x:Name="MainSignOutButton" Content="Sign out" Click="SignOut" Visibility="Collapsed"/>
           </StackPanel>
-          <TextBlock x:Name="MainAccountStatus" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+          <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="MainAccountStatus" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            <StackPanel x:Name="ConnectionPanel" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+              <Ellipse x:Name="ConnectionDot" Width="8" Height="8" VerticalAlignment="Center"/>
+              <TextBlock x:Name="ConnectionText" FontSize="12" FontStyle="Italic" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+          </Grid>
         </StackPanel>
       </Grid>
     </NavigationView>
+    <Border x:Name="ListensBanner" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,10,0,0" Padding="16,9" CornerRadius="18"
+            Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1" IsHitTestVisible="False">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ProgressRing x:Name="ListensBannerRing" Width="16" Height="16" IsIndeterminate="False" Maximum="1"/>
+        <FontIcon x:Name="ListensBannerIcon" FontSize="16" Visibility="Collapsed"/>
+        <TextBlock x:Name="ListensBannerText" FontWeight="SemiBold" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+      </StackPanel>
+    </Border>
   </Grid>
 </Window>

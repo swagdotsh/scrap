@@ -5,6 +5,24 @@ namespace Scrap;
 
 internal static class ArtworkLoader
 {
+    public static async Task<BitmapImage?> FromBytesAsync(byte[] bytes)
+    {
+        try
+        {
+            using var stream = new InMemoryRandomAccessStream();
+            using (var writer = new DataWriter(stream.GetOutputStreamAt(0)))
+            {
+                writer.WriteBytes(bytes);
+                await writer.StoreAsync();
+            }
+            stream.Seek(0);
+            var bitmap = new BitmapImage();
+            await bitmap.SetSourceAsync(stream);
+            return bitmap;
+        }
+        catch { return null; }
+    }
+
     public static async Task<BitmapImage?> LoadAsync(IEnumerable<Uri> candidates, bool animate,
         bool preferAnimated, Func<Uri, Task<byte[]>> fetch, Func<bool> active)
     {

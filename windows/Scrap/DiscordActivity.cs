@@ -201,15 +201,58 @@ public sealed record DiscordActivity
 
 // Links
 
+/// Which Discord application a service's activity is published under. Discord shows the application's name as
+/// "Listening to …", so each service can have its own. A service without its own ID uses DISCORD_APPLICATION_ID.
+public static class DiscordApplicationIds
+{
+    public static Dictionary<PlaybackService, string> ForServices(AppConfiguration configuration)
+    {
+        var spotify = Digits(configuration.DiscordSpotifyApplicationId);
+        var youTubeMusic = Digits(configuration.DiscordYouTubeMusicApplicationId);
+        var ids = new Dictionary<PlaybackService, string>
+        {
+            [PlaybackService.Spotify] = spotify, [PlaybackService.SpotifyWeb] = spotify,
+            [PlaybackService.SoundCloud] = Digits(configuration.DiscordSoundCloudApplicationId),
+            [PlaybackService.YouTubeMusic] = youTubeMusic, [PlaybackService.YouTube] = youTubeMusic,
+            [PlaybackService.UntitledWeb] = Digits(configuration.DiscordUntitledApplicationId)
+        };
+        return ids.Where(p => p.Value.Length > 0).ToDictionary();
+    }
+
+    public static string For(PlaybackService? service, string defaultId, IReadOnlyDictionary<PlaybackService, string> serviceIds) =>
+        service is { } s && serviceIds.TryGetValue(s, out var id) ? id : defaultId;
+
+    public static string Digits(string value) => new(value.Where(char.IsAsciiDigit).ToArray());
+}
+
 public static class DiscordLinks
 {
-    /// A Spotify search, since matching another service's song to Spotify needs Spotify API credentials.
-    public static Uri SpotifyUrl(PlayingTrack track) =>
-        new("https://open.spotify.com/search/" + Uri.EscapeDataString($"{track.Artist} {MetadataCleanup.RemovingFeaturedArtists(track.Title)}"));
+    /// The song on Spotify: its own page when the track came from Spotify on the web, otherwise a Spotify search,
+    /// since matching another service's song to Spotify needs Spotify API credentials.
+    public static Uri SpotifyUrl(PlayingTrack track, PlaybackService? source = null, string? trackId = null) =>
+        SpotifyTrackId(source, trackId) is { } id ? new($"https://open.spotify.com/track/{id}")
+            : new("https://open.spotify.com/search/" + Uri.EscapeDataString($"{track.Artist} {MetadataCleanup.RemovingFeaturedArtists(track.Title)}"));
+
+    /// The song.link page for a Spotify track from open.spotify.com.
+    public static Uri? SpotifySongLinkUrl(PlaybackService? source, string? trackId) =>
+        SpotifyTrackId(source, trackId) is { } id ? new($"https://song.link/s/{id}") : null;
+
+    private static string? SpotifyTrackId(PlaybackService? source, string? trackId)
+    {
+        const string prefix = "spotify:track:";
+        if (source is not (PlaybackService.Spotify or PlaybackService.SpotifyWeb) || trackId is null || !trackId.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var id = trackId[prefix.Length..];
+        return id.Length > 0 && id.All(char.IsAsciiLetterOrDigit) ? id : null;
+    }
 
     public static Uri SongLinkUrl(long iTunesTrackId) => new($"https://song.link/i/{iTunesTrackId}");
 
     /// The first frame of an animated cover as a JPEG, via the wsrv.nl image proxy.
+    /// A file name unique to each cover. Every upload used to be called cover.jpg, and Discord sometimes showed
+    /// an earlier custom cover instead of the new one.
+    public static string LitterboxFilename(byte[] jpeg) =>
+        "scrap-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(jpeg))[..16].ToLowerInvariant() + ".jpg";
+
     public static Uri FrozenCoverUrl(Uri url) => new($"https://wsrv.nl/?url={Uri.EscapeDataString(url.AbsoluteUri)}&output=jpg&n=1");
 
     /// Apple's public catalog search, which needs no developer account.

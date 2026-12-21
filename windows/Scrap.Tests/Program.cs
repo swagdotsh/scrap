@@ -4,6 +4,12 @@ using System.Text.Json.Nodes;
 var start = DateTimeOffset.FromUnixTimeSeconds(1000);
 var track = new PlayingTrack("A&B + C", "Artist", "Album", 60);
 var passed = 0;
+// Tests never read or write the app's own preserved list or browser playback.
+var testFolder = Path.Combine(Path.GetTempPath(), "scrap-tests-" + Guid.NewGuid().ToString("N"));
+PreservedArtistList.Folder = testFolder;
+BrowserPlaybackStore.Folder = Path.Combine(testFolder, "Browser");
+PreferredCovers.Folder = Path.Combine(testFolder, "Cache");
+YourListens.Folder = Path.Combine(testFolder, "YourListens");
 void Test(string name, Action action) { action(); Console.WriteLine("PASS " + name); passed++; }
 void Equal<T>(T expected, T actual) { if (!EqualityComparer<T>.Default.Equals(expected, actual)) throw new Exception($"Expected {expected}; got {actual}"); }
 
@@ -166,7 +172,7 @@ Test("Apple Music Edition cleanup requires both settings and only removes a suff
         var settings = new MetadataCleanup(RemoveAlbumSuffixes: parent, RemoveAppleMusicEdition: edition);
         var original = track with { Album = "Pink Heartz (Apple Music Edition)" };
         Equal(parent && edition ? "Pink Heartz" : original.Album, settings.Apply(original, "AppleMusic").Album);
-        Equal(original.Album, settings.Apply(original, "Spotify").Album);
+        Equal(settings.Apply(original, "AppleMusic").Album, settings.Apply(original, "Spotify.exe").Album);
         Equal("Album (Apple Music Edition) Deluxe", settings.Apply(track with { Album = "Album (Apple Music Edition) Deluxe" }, "AppleMusic").Album);
     }
     var both = new MetadataCleanup(RemoveAlbumSuffixes: true, RemoveAppleMusicEdition: true);
@@ -201,7 +207,7 @@ Test("Updater verifies archive bytes and rejects malformed or changed digests", 
     Equal(false, UpdateRelease.Verify([1, 2, 3], "sha256:" + hash));
     foreach (var digest in new[] { "", "sha256:xyz", "sha256:" + new string('z', 64), "sha512:" + hash }) Equal(false, UpdateRelease.Verify(bytes, digest));
 });
-Test("Updater installs and preserves credentials, and rolls back if launch fails", () =>
+Test("Updater installs without carrying over an old .env, and rolls back if launch fails", () =>
 {
     foreach (var failLaunch in new[] { false, true })
     {
@@ -226,7 +232,7 @@ Test("Updater installs and preserves credentials, and rolls back if launch fails
         if (failLaunch) Equal(true, process.ExitCode != 0);
         else if (process.ExitCode != 0) throw new Exception(output + error);
         Equal(failLaunch ? "old" : "new", File.ReadAllText(Path.Combine(install, "Scrap.exe")));
-        Equal("existing credentials", File.ReadAllText(Path.Combine(install, ".env")));
+        Equal(failLaunch, File.Exists(Path.Combine(install, ".env")));
         Equal(failLaunch, File.Exists(archive));
         if (!root.StartsWith(Path.Combine(Path.GetTempPath(), "Scrap-update-test-"), StringComparison.OrdinalIgnoreCase)) throw new Exception("Invalid test path");
         Directory.Delete(root, true);
@@ -555,4 +561,478 @@ Test("Discord settings round-trip with defaults for missing values", () =>
     var partial = System.Text.Json.JsonSerializer.Deserialize<DiscordPresenceSettings>("""{"Enabled":true}""")!;
     Equal(true, partial.Enabled); Equal("{title}", partial.DetailsFormat); Equal(DiscordButtonKind.LastFmTrack, partial.Button2);
 });
+Test("Spotify credentials are read from .env", () =>
+{
+    var configuration = AppConfiguration.Parse("LASTFM_API_KEY=a\nSPOTIFY_CLIENT_ID=id\nSPOTIFY_CLIENT_SECRET='secret'\n");
+    Equal("id", configuration.SpotifyClientId); Equal("secret", configuration.SpotifyClientSecret);
+    Equal("", AppConfiguration.Parse("LASTFM_API_KEY=a").SpotifyClientId);
+});
+Test("Music apps are recognized from their media session", () =>
+{
+    Equal<PlaybackService?>(PlaybackService.AppleMusic, PlaybackServices.FromAppId("AppleInc.AppleMusicWin_nzyj5cx40ttqa!App"));
+    Equal<PlaybackService?>(PlaybackService.Spotify, PlaybackServices.FromAppId("Spotify.exe"));
+    Equal<PlaybackService?>(PlaybackService.Spotify, PlaybackServices.FromAppId("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
+    Equal<PlaybackService?>(null, PlaybackServices.FromAppId("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+    Equal<PlaybackService?>(null, PlaybackServices.FromAppId("chrome.exe"));
+    Equal("iTunes", PlaybackService.ITunes.Name());
+    Equal(new ServiceSettings(true, false, true), System.Text.Json.JsonSerializer.Deserialize<ServiceSettings>("{}"));
+});
+Test("The playing app is followed; ties keep the current app", () =>
+{
+    PlaybackService? Pick(ServiceSettings settings, PlaybackService? previous, params Tuple<PlaybackService, bool>[] items) =>
+        PlaybackServices.Choose(items, c => c.Item1, c => c.Item2, settings, previous)?.Item1;
+    var all = new[] { Tuple.Create(PlaybackService.AppleMusic, false), Tuple.Create(PlaybackService.Spotify, true), Tuple.Create(PlaybackService.ITunes, true) };
+    var everything = new ServiceSettings(true, true, true);
+    Equal<PlaybackService?>(PlaybackService.Spotify, Pick(everything, null, all));
+    Equal<PlaybackService?>(PlaybackService.ITunes, Pick(everything, PlaybackService.ITunes, all));
+    Equal<PlaybackService?>(PlaybackService.ITunes, Pick(new ServiceSettings(), null, all));
+    Equal<PlaybackService?>(PlaybackService.AppleMusic, Pick(new ServiceSettings(true, false, false), null, all));
+    Equal<PlaybackService?>(null, Pick(new ServiceSettings(false, false, false), null, all));
+    var paused = new[] { Tuple.Create(PlaybackService.Spotify, false), Tuple.Create(PlaybackService.AppleMusic, false) };
+    Equal<PlaybackService?>(PlaybackService.AppleMusic, Pick(everything, null, paused));
+    Equal<PlaybackService?>(PlaybackService.Spotify, Pick(everything, PlaybackService.Spotify, paused));
+});
+Test("Metadata cleanup applies to every music app", () =>
+{
+    var settings = new MetadataCleanup(FirstArtistOnly: true, RemoveAlbumSuffixes: true);
+    var cleaned = settings.Apply(new PlayingTrack("Rich Flex", "Drake, 21 Savage", "Her Loss - Deluxe", 200), "Spotify.exe");
+    Equal("Drake", cleaned.Artist); Equal("Her Loss", cleaned.Album); Equal("Drake, 21 Savage", cleaned.OriginalArtist);
+    Equal("Drake — Views", MediaMetadata.Normalize("Spotify.exe", "9", "Drake — Views", "", 255).Artist);
+});
+Test("Up to five last.fm accounts are saved, without duplicates", () =>
+{
+    var accounts = new List<LastFmAccount>();
+    for (var i = 1; i <= LastFmAccount.MaxAccounts; i++) accounts = LastFmAccount.Adding(new($"user{i}", $"key{i}"), accounts)!;
+    Equal(5, accounts.Count);
+    Equal<List<LastFmAccount>?>(null, LastFmAccount.Adding(new("user6", "key6"), accounts));
+    var refreshed = LastFmAccount.Adding(new("USER3", "new"), accounts)!;
+    Equal(5, refreshed.Count); Equal("new", refreshed[2].SessionKey); Equal("USER3", refreshed[2].Username); Equal("user3", refreshed[2].Id);
+    Equal(accounts[0], System.Text.Json.JsonSerializer.Deserialize<List<LastFmAccount>>(System.Text.Json.JsonSerializer.Serialize(accounts))![0]);
+});
+Test("Connection status separates offline from last.fm trouble", () =>
+{
+    (string, string) Line(bool connected, bool online, bool? reachable)
+    {
+        var status = ConnectionState.Describe(connected, true, "zekkie", online, reachable);
+        return (status.Text, status.Color);
+    }
+    Equal(("Not connected", "caution"), Line(false, true, null));
+    Equal(("Connected as zekkie", "success"), Line(true, true, true));
+    Equal(("No internet connection", "critical"), Line(true, false, false));
+    Equal(("Connected, can't communicate with last.fm", "caution"), Line(true, true, false));
+    Equal(("Connected as zekkie", "success"), Line(true, false, true));
+    Equal(("Connected as zekkie", "caution"), Line(true, true, null));
+    Equal("Not connected", ConnectionState.Describe(true, false, "zekkie", true, true).Text);
+});
+Test("Spotify artist images match the exact artist and prefer a mid-size image", () =>
+{
+    var json = JsonNode.Parse("""
+        {"artists":{"items":[
+          {"name":"Beyoncé Tribute","images":[{"url":"https://i.scdn.co/wrong","width":640}]},
+          {"name":"Beyonce","images":[{"url":"https://i.scdn.co/big","width":640},{"url":"https://i.scdn.co/mid","width":320},{"url":"https://i.scdn.co/small","width":160},{"url":"http://i.scdn.co/insecure","width":400}]},
+          {"name":"Nobody","images":[]}]}}
+        """);
+    Equal("https://i.scdn.co/mid", MusicPresentation.SpotifyArtistImageUrl(json, "Beyoncé")?.AbsoluteUri);
+    Equal<Uri?>(null, MusicPresentation.SpotifyArtistImageUrl(json, "Nobody"));
+    Equal<Uri?>(null, MusicPresentation.SpotifyArtistImageUrl(json, "Missing"));
+    var small = JsonNode.Parse("""{"artists":{"items":[{"name":"A","images":[{"url":"https://x.example/1","width":64},{"url":"https://x.example/2","width":160}]}]}}""");
+    Equal("https://x.example/2", MusicPresentation.SpotifyArtistImageUrl(small, "a")?.AbsoluteUri);
+});
+Test("Artist images are cached on disk for 24 hours", () =>
+{
+    var folder = Path.Combine(Path.GetTempPath(), "scrap-tests-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var cache = new ArtistImageDiskCache(folder);
+        Equal<ArtistImageDiskCache.Lookup?>(null, cache.Read("drake"));
+        cache.Store("drake", [1, 2, 3]);
+        Equal(3, (cache.Read("drake") as ArtistImageDiskCache.Lookup.Found)?.Image.Length);
+        cache.Store("drake", null);
+        Equal(true, cache.Read("drake") is ArtistImageDiskCache.Lookup.NoImage);
+        Equal<ArtistImageDiskCache.Lookup?>(null, new ArtistImageDiskCache(folder).Read("drake", DateTimeOffset.UtcNow.AddHours(25)));
+        Equal(0, Directory.GetFiles(folder).Length);
+    }
+    finally { try { Directory.Delete(folder, true); } catch { } }
+});
+Test("Crash reports leave out personal folders and open a prefilled GitHub issue", () =>
+{
+    Equal("scrap 1.9.0 (Windows)\nWindows 10.0.26200.0\nX64\n\n", CrashReporter.Header("1.9.0", "10.0.26200.0", System.Runtime.InteropServices.Architecture.X64));
+    var sanitized = CrashReporter.Sanitize("   at Scrap.MainWindow.Tick() in C:\\Users\\builder\\scrap\\windows\\Scrap\\MainWindow.xaml.cs:line 42\nCould not open C:\\Users\\alice\\AppData\\Local\\Scrap\\x.json", "C:\\Users\\alice");
+    Equal("   at Scrap.MainWindow.Tick() in MainWindow.xaml.cs:line 42\nCould not open %USERPROFILE%\\AppData\\Local\\Scrap\\x.json", sanitized);
+    Exception thrown;
+    try { throw new InvalidOperationException("boom"); } catch (Exception e) { thrown = e; }
+    var text = CrashReporter.Describe(thrown);
+    Equal(true, text.StartsWith("Exception: System.InvalidOperationException\nReason: boom\n", StringComparison.Ordinal));
+    Equal(true, text.Contains("Backtrace:"));
+    var report = new CrashReport(CrashReporter.Header("1.9.0", "10", System.Runtime.InteropServices.Architecture.X64) + text, DateTimeOffset.UnixEpoch);
+    Equal("Exception: System.InvalidOperationException", report.Summary);
+    var url = CrashReport.IssueUrl(report.Text + new string('x', 7000));
+    Equal(true, url.AbsoluteUri.StartsWith("https://github.com/swagdotsh/scrap/issues/new?title=Crash%20%28Windows%29%3A%20Exception%3A%20System.InvalidOperationException&body=", StringComparison.Ordinal));
+    Equal(true, Uri.UnescapeDataString(url.Query).Contains("(report shortened)"));
+});
+Test("Crash reports are only shown once and the newest 10 are kept", () =>
+{
+    var folder = Path.Combine(Path.GetTempPath(), "scrap-tests-" + Guid.NewGuid().ToString("N"));
+    var original = CrashReporter.Folder;
+    try
+    {
+        CrashReporter.Folder = folder;
+        Directory.CreateDirectory(folder);
+        for (var i = 0; i < 12; i++) File.WriteAllText(Path.Combine(folder, $"scrap-crash-2026-01-{i + 1:00}-000000.txt"), "old");
+        File.WriteAllText(Path.Combine(folder, "pending.crash"), "Exception: X\n");
+        Equal("Exception: X", CrashReporter.TakePendingReport()?.Summary);
+        Equal<CrashReport?>(null, CrashReporter.TakePendingReport());
+        var kept = Directory.GetFiles(folder, "scrap-crash-*.txt");
+        Equal(10, kept.Length);
+        Equal(false, kept.Any(f => f.EndsWith("2026-01-01-000000.txt")));
+    }
+    finally { CrashReporter.Folder = original; try { Directory.Delete(folder, true); } catch { } }
+});
+Test("Each Discord cover upload gets its own file name", () =>
+{
+    var first = DiscordLinks.LitterboxFilename([1, 2, 3]);
+    Equal(true, System.Text.RegularExpressions.Regex.IsMatch(first, "^scrap-[0-9a-f]{16}\\.jpg$"));
+    Equal(first, DiscordLinks.LitterboxFilename([1, 2, 3]));
+    Equal(false, first == DiscordLinks.LitterboxFilename([1, 2, 4]));
+});
+Test("Built-in keys decode from the obfuscated resource", () =>
+{
+    var plain = System.Text.Encoding.UTF8.GetBytes("﻿LASTFM_API_KEY=abc\nSPOTIFY_CLIENT_ID=id\n");
+    var key = Enumerable.Range(1, 32).Select(i => (byte)(i * 37)).ToArray();
+    var encoded = key.Concat(plain.Select((b, i) => (byte)(b ^ key[i % 32]))).ToArray();
+    var configuration = AppConfiguration.Parse(AppConfiguration.Decode(encoded));
+    Equal("abc", configuration.ApiKey);
+    Equal("id", configuration.SpotifyClientId);
+    Equal("", AppConfiguration.Decode(new byte[32]));
+});
+
+// scrap 2.0
+
+Test("Collaborations are split into credited artists, keeping preserved names whole", () =>
+{
+    string[] shared = ["Earth, Wind & Fire", "Tyler, The Creator", "Simon & Garfunkel"];
+    Equal("Drake|Future|Molly Santana", string.Join('|', MetadataCleanup.CreditedArtists("Drake, Future & Molly Santana", [], shared)));
+    Equal("Tyler, The Creator|Kali Uchis", string.Join('|', MetadataCleanup.CreditedArtists("Tyler, The Creator & Kali Uchis", [], shared)));
+    Equal("Earth, Wind & Fire", string.Join('|', MetadataCleanup.CreditedArtists("Earth, Wind & Fire", [], shared)));
+    Equal("Drake", string.Join('|', MetadataCleanup.CreditedArtists("Drake", [], shared)));
+    Equal("Drake|Future", string.Join('|', MetadataCleanup.CreditedArtists("Drake & Future & drake", [], shared)));
+    // Your own names count too, and the longest match wins.
+    Equal("Simon & Garfunkel", MetadataCleanup.PrimaryArtist("Simon & Garfunkel, Someone", ["Simon"], shared));
+    Equal("My Band, Inc.", MetadataCleanup.PrimaryArtist("My Band, Inc. & Guest", ["My Band, Inc."], []));
+    // Only a whole name followed by a separator is preserved.
+    Equal("Earth", MetadataCleanup.PrimaryArtist("Earth, Wind & Firework", [], shared));
+    Equal("A", MetadataCleanup.PrimaryArtist("A, B & C", [], []));
+    Equal("Drake", MetadataCleanup.LeadArtist("Drake & Don Toliver", [], shared));
+    Equal<string?>(null, MetadataCleanup.LeadArtist("Drake", [], shared));
+    Equal<string?>(null, MetadataCleanup.LeadArtist("Earth, Wind & Fire", [], shared));
+    var cleaned = new MetadataCleanup(FirstArtistOnly: true, PreservedArtists: []).Apply(new PlayingTrack("T", "Tyler, The Creator & Kali Uchis", "", 200), "AppleMusic");
+    Equal("Tyler, The Creator", MetadataCleanup.PrimaryArtist(cleaned.OriginalArtist!, [], shared));
+});
+Test("The shared preserved list skips comments, blanks and repeats", () =>
+{
+    var names = PreservedArtistList.Parse("# comment\n\nEarth, Wind & Fire\r\n  Simon & Garfunkel  \nearth, wind & fire\n");
+    Equal("Earth, Wind & Fire|Simon & Garfunkel", string.Join('|', names));
+    var folder = new DirectoryInfo(AppContext.BaseDirectory);
+    while (folder != null && !File.Exists(Path.Combine(folder.FullName, "Scrap", "PreservedArtists.txt"))) folder = folder.Parent;
+    var bundled = PreservedArtistList.Parse(File.ReadAllText(Path.Combine(folder!.FullName, "Scrap", "PreservedArtists.txt")));
+    Equal(true, bundled.Length > 400);
+    Equal(true, bundled.Contains("Tyler, The Creator"));
+});
+Test("The preserved list only downloads again when it changed", () =>
+{
+    var requests = new List<HttpRequestMessage>();
+    var responses = new Queue<HttpResponseMessage>();
+    responses.Enqueue(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent("Simon & Garfunkel\nHall & Oates\n"), Headers = { ETag = new System.Net.Http.Headers.EntityTagHeaderValue("\"v1\"") } });
+    responses.Enqueue(new HttpResponseMessage(System.Net.HttpStatusCode.NotModified));
+    using var http = new HttpClient(new FakeHandler(request => { requests.Add(request); return responses.Dequeue(); }));
+    Equal(true, PreservedArtistList.RefreshIfNeededAsync(http, true).GetAwaiter().GetResult());
+    Equal("Simon & Garfunkel|Hall & Oates", string.Join('|', PreservedArtistList.Names));
+    Equal(false, PreservedArtistList.RefreshIfNeededAsync(http).GetAwaiter().GetResult());
+    Equal(1, requests.Count);
+    Equal(false, PreservedArtistList.RefreshIfNeededAsync(http, true).GetAwaiter().GetResult());
+    Equal("\"v1\"", requests[1].Headers.IfNoneMatch.ToString());
+    Equal("Simon & Garfunkel|Hall & Oates", string.Join('|', PreservedArtistList.Names));
+});
+Test("Artist collages put fewer photos in earlier columns", () =>
+{
+    string Layout(int count) => string.Join(" · ", ArtistCollage.Columns(Enumerable.Range(1, count).ToList()).Select(c => c.Count));
+    Equal("1", Layout(1)); Equal("1 · 1", Layout(2)); Equal("1 · 2", Layout(3)); Equal("2 · 2", Layout(4)); Equal("1 · 2 · 2", Layout(5));
+    Equal("2 · 2 · 2", Layout(6)); Equal("2 · 2 · 3", Layout(7)); Equal("2 · 3 · 3", Layout(8)); Equal("3 · 3 · 3", Layout(9)); Equal("3 · 3 · 3", Layout(12));
+    Equal("2,3|4,5", string.Join('|', ArtistCollage.Columns([1, 2, 3, 4, 5]).Skip(1).Select(c => string.Join(',', c))));
+    Equal(512, ArtistCollage.Lengths(512, 3, ArtistCollage.Gap(512)).Sum() + 2 * ArtistCollage.Gap(512));
+    Equal(4, ArtistCollage.Gap(512)); Equal(1, ArtistCollage.Gap(40));
+});
+Test("last.fm links become in-app pages", () =>
+{
+    Equal(MusicItem.ForTrack("Drake", "Rich Flex"), MusicItem.FromUrl(new Uri("https://www.last.fm/music/Drake/_/Rich+Flex")));
+    Equal(MusicItem.ForArtist("Earth, Wind & Fire"), MusicItem.FromUrl(new Uri("https://www.last.fm/music/Earth,+Wind+%26+Fire")));
+    Equal(MusicItem.ForAlbum("Drake", "Her Loss"), MusicItem.FromUrl(new Uri("https://www.last.fm/music/Drake/Her%20Loss")));
+    Equal(MusicItem.ForArtist("Drake"), MusicItem.FromUrl(new Uri("https://www.last.fm/music/Drake/_")));
+    Equal(MusicItem.ForTag("hip-hop"), MusicItem.FromUrl(new Uri("https://www.last.fm/tag/hip-hop")));
+    Equal(MusicItem.ForArtist("Drake"), MusicItem.FromUrl(new Uri("https://www.last.fm/de/music/Drake")));
+    Equal(MusicItem.ForArtist("Drake"), MusicItem.FromUrl(new Uri("https://www.last.fm/music/Drake/+wiki")));
+    Equal<MusicItem?>(null, MusicItem.FromUrl(new Uri("https://www.last.fm/user/someone")));
+    Equal<MusicItem?>(null, MusicItem.FromUrl(new Uri("https://example.com/music/Drake")));
+    Equal<MusicItem?>(null, MusicItem.FromUrl(new Uri("https://www.last.fm/tag/a/b")));
+    foreach (var item in new[] { MusicItem.ForTrack("AC/DC", "T.N.T."), MusicItem.ForAlbum("Simon & Garfunkel", "Bridge + Water"), MusicItem.ForTag("r&b"), MusicItem.ForArtist("Tyler, The Creator") })
+        Equal(item, MusicItem.FromUrl(item.Url));
+    Equal(MusicItem.ForTrack("Drake", "Rich Flex"), MusicItem.FromUrl(MusicPresentation.TrackUrl("Drake", "Rich Flex")));
+});
+Test("The monthly chart's scale has at most three values", () =>
+{
+    Equal("0,250,500", string.Join(',', MusicPresentation.AxisTicks(500)));
+    Equal("0,1000,2000", string.Join(',', MusicPresentation.AxisTicks(2000)));
+    Equal("0,1", string.Join(',', MusicPresentation.AxisTicks(0)));
+    Equal("0,1,2", string.Join(',', MusicPresentation.AxisTicks(2)));
+    Equal("0,5,10", string.Join(',', MusicPresentation.AxisTicks(7)));
+    Equal("0,250,500", string.Join(',', MusicPresentation.AxisTicks(420)));
+});
+Test("Top albums leave out variants of an album already listed", () =>
+{
+    string[] albums = ["Her Loss", "Her Loss [Explicit]", "Scary Hours (Deluxe)", "Scary Hours", "Vol. 1", "Vol. 2", "Vol. 1 Remixes", "Her Loss Drake & 21 Savage"];
+    Equal("Her Loss|Scary Hours (Deluxe)|Vol. 1|Vol. 2|Vol. 1 Remixes", string.Join('|', MusicPresentation.DistinctAlbums(albums, a => a, "Drake")));
+    Equal("Text", MusicPresentation.PageDescription(JsonNode.Parse("""{"content":"Text <a href=\"https://www.last.fm\">Read more</a>. User-contributed text is available under the Creative Commons."}""")).TrimEnd('.'));
+    Equal("Summary", MusicPresentation.PageDescription(JsonNode.Parse("""{"content":"","summary":"Summary"}""")));
+});
+Test("Chart periods include the last 24 hours, 6 months and this year", () =>
+{
+    Equal("24hour|thisweek|7day|thismonth|1month|6month|thisyear|12month|overall", string.Join('|', ChartPeriod.All.Select(p => p.Key)));
+    Equal(DateTime.Now.Year.ToString(), ChartPeriod.From("thisyear").Title);
+    var now = new DateTimeOffset(2026, 7, 15, 12, 0, 0, TimeSpan.Zero);
+    Equal(now.AddHours(-24), ChartPeriod.From("24hour").CustomRangeStart(now));
+    Equal(new DateTime(2026, 1, 1), ChartPeriod.From("thisyear").CustomRangeStart(now)!.Value.LocalDateTime);
+    Equal<DateTimeOffset?>(null, ChartPeriod.From("6month").CustomRangeStart(now));
+    var calls = new List<Dictionary<string, string>>();
+    Task<JsonNode> Weekly(Dictionary<string, string> args)
+    {
+        calls.Add(args);
+        return Task.FromResult(JsonNode.Parse("""{"weeklyartistchart":{"artist":[{"name":"A","playcount":"2","url":"https://www.last.fm/music/A"},{"name":"B","playcount":"7","url":"https://www.last.fm/music/B"}]}}""")!);
+    }
+    var day = ProfileCharts.LoadAsync(Weekly, "weekly-user", "artists", ChartPeriod.From("24hour")).GetAwaiter().GetResult();
+    Equal("B|A", string.Join('|', day.Select(e => e.Name)));
+    Equal("user.getWeeklyArtistChart", calls[0]["method"]);
+    ProfileCharts.LoadAsync(Weekly, "weekly-user", "artists", ChartPeriod.From("24hour")).GetAwaiter().GetResult();
+    Equal(1, calls.Count);
+});
+Test("Browser playback is read from the extension's messages", () =>
+{
+    var playback = BrowserPlayback.FromMessage(JsonNode.Parse("""{"service":"spotifyWeb","title":" Song ","artist":"Artist","duration":200,"position":-3,"isPlaying":true,"id":"spotify:track:abc","artwork":"http://insecure/x.jpg","isMusic":false}"""))!;
+    Equal(PlaybackService.SpotifyWeb, playback.PlaybackService!.Value);
+    Equal("Song", playback.Title); Equal(0d, playback.Position); Equal<double?>(200, playback.Duration); Equal<Uri?>(null, playback.ArtworkUrl); Equal<bool?>(false, playback.IsMusic);
+    Equal<BrowserPlayback?>(null, BrowserPlayback.FromMessage(JsonNode.Parse("""{"service":"other","title":"x","artist":"y"}""")));
+    Equal<BrowserPlayback?>(null, BrowserPlayback.FromMessage(JsonNode.Parse("""{"service":"youTube","title":"","artist":"y"}""")));
+    Equal<BrowserPlayback?>(null, BrowserPlayback.FromMessage(JsonNode.Parse("""{"service":"youTube","title":"x","artist":5}""")));
+    Equal(true, BrowserHost.IsLaunch(["chrome-extension://abc/", "--parent-window=0"]));
+    Equal(true, BrowserHost.IsLaunch([@"C:\x\host-firefox.json", BrowserHost.FirefoxExtensionId]));
+    Equal(false, BrowserHost.IsLaunch(["--background"]));
+});
+Test("Each browser has its own playback file; the playing tab wins", () =>
+{
+    var now = DateTimeOffset.UtcNow;
+    var paused = new BrowserPlayback("youTube", "Paused", "A", "", 100, 10, false, "1", null);
+    var playing = new BrowserPlayback("youTube", "Playing", "B", "", 100, 10, true, "2", null);
+    BrowserPlaybackStore.Save([paused], "chrome", now);
+    BrowserPlaybackStore.Save([playing, new BrowserPlayback("soundCloud", "S", "C", "", null, 0, true, null, null)], "firefox", now.AddSeconds(-2));
+    var loaded = BrowserPlaybackStore.Load(now);
+    Equal("Playing|S", string.Join('|', loaded.Select(p => p.Title).OrderBy(t => t)));
+    Equal(12d, loaded.First(p => p.Title == "Playing").Position);
+    Equal(0, BrowserPlaybackStore.Load(now.AddSeconds(9)).Count);
+    BrowserPlaybackStore.Remove("chrome"); BrowserPlaybackStore.Remove("firefox");
+    Equal(true, BrowserPlaybackStore.IsEnabled());
+    BrowserPlaybackStore.SetEnabled(false); Equal(false, BrowserPlaybackStore.IsEnabled()); BrowserPlaybackStore.SetEnabled(true);
+});
+Test("The native messaging host relays playback and answers with the state", () =>
+{
+    static byte[] Frame(string json) { var body = System.Text.Encoding.UTF8.GetBytes(json); return [.. BitConverter.GetBytes(body.Length), .. body]; }
+    var input = new MemoryStream([.. Frame("""{"type":"playback","playbacks":[{"service":"soundCloud","title":"T","artist":"A","isPlaying":true}]}"""), .. Frame("""{"type":"state"}"""), .. Frame("""{"type":"openSettings"}""")]);
+    var output = new MemoryStream();
+    var opened = 0;
+    BrowserHost.Run(input, output, () => opened++, "host-test");
+    output.Position = 0;
+    var state = BrowserHost.Read(output)!;
+    Equal(true, state["enabled"]!.GetValue<bool>());
+    Equal("T", state["playbacks"]![0]!["title"]!.GetValue<string>());
+    Equal(true, BrowserHost.Read(output) != null);
+    Equal<JsonObject?>(null, BrowserHost.Read(output));
+    Equal(1, opened);
+    Equal(0, BrowserPlaybackStore.Load().Count);
+    Equal<JsonObject?>(null, BrowserHost.Read(new MemoryStream([.. BitConverter.GetBytes(int.MaxValue)])));
+});
+Test("Browser services are on by default except Spotify, and old settings keep working", () =>
+{
+    var old = System.Text.Json.JsonSerializer.Deserialize<ServiceSettings>("""{"AppleMusic":true,"Spotify":true,"ITunes":false}""")!;
+    Equal(true, old.Spotify); Equal(false, old.ITunes);
+    Equal(true, old.SoundCloud && old.YouTubeMusic && old.YouTube && old.AppleMusicWeb && old.UntitledWeb);
+    Equal(false, old.SpotifyWeb || old.ScrobbleAnyYouTubeVideo);
+    Equal(true, PlaybackService.YouTube.IsBrowser()); Equal(false, PlaybackService.ITunes.IsBrowser());
+    Equal<PlaybackService?>(PlaybackService.AppleMusicWeb, PlaybackServices.FromBrowserKey("appleMusicWeb"));
+    Equal("AppleMusic", PlaybackService.ITunes.IconName()); Equal("Spotify", PlaybackService.SpotifyWeb.IconName());
+    Equal<PlaybackService?>(PlaybackService.UntitledWeb, PlaybackServices.FromBrowserKey("untitledWeb"));
+    Equal("Untitled", PlaybackService.UntitledWeb.IconName()); Equal("[untitled]", PlaybackService.UntitledWeb.Name());
+});
+Test("Each service can have its own Discord application", () =>
+{
+    var configuration = AppConfiguration.Parse("DISCORD_APPLICATION_ID=1\nDISCORD_APPLICATION_ID_SPOTIFY=2\nDISCORD_APPLICATION_ID_YOUTUBE_MUSIC='3'\nDISCORD_APPLICATION_ID_SOUNDCLOUD=x4\nDISCORD_APPLICATION_ID_UNTITLED=5");
+    var ids = DiscordApplicationIds.ForServices(configuration);
+    string Id(PlaybackService? service) => DiscordApplicationIds.For(service, "1", ids);
+    Equal("1", Id(PlaybackService.AppleMusic)); Equal("1", Id(PlaybackService.ITunes)); Equal("1", Id(PlaybackService.AppleMusicWeb)); Equal("1", Id(null));
+    Equal("2", Id(PlaybackService.Spotify)); Equal("2", Id(PlaybackService.SpotifyWeb));
+    Equal("3", Id(PlaybackService.YouTubeMusic)); Equal("3", Id(PlaybackService.YouTube)); Equal("4", Id(PlaybackService.SoundCloud)); Equal("5", Id(PlaybackService.UntitledWeb));
+    Equal("1", DiscordApplicationIds.For(PlaybackService.Spotify, "1", DiscordApplicationIds.ForServices(AppConfiguration.Parse("DISCORD_APPLICATION_ID=1"))));
+    Equal("https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh", DiscordLinks.SpotifyUrl(song, PlaybackService.SpotifyWeb, "spotify:track:4iV5W9uYEdYUVa79Axb7Rh").AbsoluteUri);
+    Equal(true, DiscordLinks.SpotifyUrl(song, PlaybackService.YouTube, "spotify:track:abc").AbsoluteUri.StartsWith("https://open.spotify.com/search/"));
+    Equal("https://song.link/s/abc", DiscordLinks.SpotifySongLinkUrl(PlaybackService.SpotifyWeb, "spotify:track:abc")?.AbsoluteUri);
+    Equal<Uri?>(null, DiscordLinks.SpotifySongLinkUrl(PlaybackService.SpotifyWeb, "spotify:track:../x"));
+});
+
+Test("This week and This month are chart periods that start on the regional first day of the week", () =>
+{
+    Equal("24hour,thisweek,7day,thismonth,1month,6month,thisyear,12month,overall", string.Join(",", ChartPeriod.All.Select(p => p.Key)));
+    Equal("7day", ChartPeriod.From(null).Key);
+    var thursday = new DateTime(2026, 12, 17, 15, 30, 0);
+    Equal(new DateTime(2026, 12, 14), PeriodPace.StartOf("thisweek", thursday, DayOfWeek.Monday));
+    Equal(new DateTime(2026, 12, 13), PeriodPace.StartOf("thisweek", thursday, DayOfWeek.Sunday));
+    Equal(new DateTime(2026, 12, 13), PeriodPace.StartOf("thisweek", new DateTime(2026, 12, 13, 1, 0, 0), DayOfWeek.Sunday));
+    Equal(new DateTime(2026, 12, 1), PeriodPace.StartOf("thismonth", thursday));
+    Equal(new DateTime(2026, 1, 1), PeriodPace.StartOf("thisyear", thursday));
+    Equal<DateTime?>(null, PeriodPace.StartOf("7day", thursday));
+    Equal(true, ChartPeriod.From("thisweek").CustomRangeStart(DateTimeOffset.Now) != null);
+    Equal(true, ChartPeriod.From("thismonth").CustomRangeStart(DateTimeOffset.Now) != null);
+});
+Test("Period pace compares scrobbles per day with the whole previous period", () =>
+{
+    var now = new DateTime(2026, 12, 17, 15, 30, 0);
+    var ranges = PeriodPace.Intervals("thisweek", now, DayOfWeek.Monday)!.Value;
+    Equal(new DateTime(2026, 12, 7), ranges.PreviousStart);
+    Equal(new DateTime(2026, 12, 14), ranges.PreviousEnd);
+    var pace = new PeriodPace("thisweek", ranges.CurrentStart, now, ranges.PreviousStart, ranges.PreviousEnd, 400, 700);
+    Equal(4, pace.CurrentDays); Equal(7, pace.PreviousDays);
+    Equal(PeriodPace.Trend.Same, pace.Direction);
+    Equal("So far this week, you're averaging around the same scrobbles per day as you did last week.", pace.Summary);
+    Equal(PeriodPace.Trend.More, (pace with { CurrentCount = 500 }).Direction);
+    Equal(PeriodPace.Trend.Less, (pace with { CurrentCount = 300 }).Direction);
+    Equal(PeriodPace.Trend.More, (pace with { PreviousCount = 0 }).Direction);
+    Equal(PeriodPace.Trend.Same, (pace with { CurrentCount = 0, PreviousCount = 0 }).Direction);
+    Equal(true, pace.CurrentLabel.StartsWith("This week (14 ") && pace.CurrentLabel.EndsWith(" – Today)"));
+    Equal(true, pace.PreviousLabel.StartsWith("Last week (7 ") && pace.PreviousLabel.Contains("13 "));
+    Equal("This week (Today)", (pace with { Now = ranges.CurrentStart.AddHours(3) }).CurrentLabel);
+    var months = PeriodPace.Intervals("thismonth", new DateTime(2026, 3, 10))!.Value;
+    Equal(new DateTime(2026, 2, 1), months.PreviousStart);
+    Equal(28, new PeriodPace("thismonth", months.CurrentStart, new DateTime(2026, 3, 10), months.PreviousStart, months.PreviousEnd, 0, 0).PreviousDays);
+    var years = PeriodPace.Intervals("thisyear", new DateTime(2026, 3, 10))!.Value;
+    Equal("Last year (2025)", new PeriodPace("thisyear", years.CurrentStart, new DateTime(2026, 3, 10), years.PreviousStart, years.PreviousEnd, 0, 0).PreviousLabel);
+});
+Test("Period pace counts scrobbles with recent tracks totals", () =>
+{
+    var calls = new List<Dictionary<string, string>>();
+    Task<JsonNode> Request(Dictionary<string, string> args)
+    {
+        calls.Add(args);
+        return Task.FromResult(JsonNode.Parse($$$$"""{"recenttracks":{"@attr":{"total":"{{{{(calls.Count == 1 ? 40 : 70)}}}}"}}}""")!);
+    }
+    var pace = PeriodPace.LoadAsync(Request, "someone", "thisweek", DateTime.Now).GetAwaiter().GetResult()!;
+    Equal(2, calls.Count);
+    Equal("user.getRecentTracks", calls[0]["method"]); Equal("1", calls[0]["limit"]);
+    Equal(40L, pace.CurrentCount); Equal(70L, pace.PreviousCount);
+    Equal<PeriodPace?>(null, PeriodPace.LoadAsync(Request, "someone", "7day", DateTime.Now).GetAwaiter().GetResult());
+});
+Test("Ignored scrobbles say why", () =>
+{
+    JsonNode Scrobble(string code, string text = "") => JsonNode.Parse($$$"""{"ignoredMessage":{"code":"{{{code}}}","#text":"{{{text}}}"}}""")!;
+    Equal("artist ignored", MusicPresentation.IgnoredReason(Scrobble("1")));
+    Equal("track ignored", MusicPresentation.IgnoredReason(Scrobble("2")));
+    Equal("timestamp too old", MusicPresentation.IgnoredReason(Scrobble("3")));
+    Equal("timestamp too new", MusicPresentation.IgnoredReason(Scrobble("4")));
+    Equal("daily scrobble limit reached", MusicPresentation.IgnoredReason(Scrobble("5")));
+    Equal("Artist name failed filter: Unknown", MusicPresentation.IgnoredReason(Scrobble("1", " Artist name failed filter: Unknown ")));
+    Equal<string?>(null, MusicPresentation.IgnoredReason(Scrobble("0")));
+    Equal("track ignored", MusicPresentation.IgnoredReason(new JsonArray(Scrobble("2"))));
+    Equal<string?>(null, MusicPresentation.IgnoredReason(null));
+});
+Test("Your listens credits collaborations and features", () =>
+{
+    string[] custom = ["Earth, Wind & Fire"];
+    var names = ListensMatching.CreditedNames("Drake & Future", "Life Is Good (feat. Wizkid)", custom);
+    foreach (var name in new[] { "drake & future", "drake", "future", "wizkid" }) Equal(true, names.Contains(name));
+    Equal(false, ListensMatching.CreditedNames("Somebody", "Dance with Me", custom).Contains("me"));
+    Equal(true, ListensMatching.CreditedNames("Somebody", "Song [with Someone Else]", custom).Contains("someone else"));
+    Equal(true, ListensMatching.CreditedNames("Drake feat. Rihanna and Future", "Song", custom).Contains("future"));
+    Equal(false, ListensMatching.CreditedNames("Drake feat. Rihanna", "Song", custom).Contains("drake feat. rihanna"));
+    var band = ListensMatching.CreditedNames("Earth, Wind & Fire", "September", custom);
+    Equal(true, band.Contains("earth, wind & fire")); Equal(false, band.Contains("fire"));
+    Equal("one dance", ListensMatching.BaseTitle("One Dance (feat. Wizkid & Kyla)"));
+    Equal("one dance", ListensMatching.BaseTitle("One Dance feat. Wizkid"));
+    Equal("adl", ListensMatching.NormalizedAlbum("ADL - Single"));
+});
+Test("Your listens counts artists, albums and songs", () =>
+{
+    string[] custom = [];
+    var index = new ListensIndex();
+    index.AddTrack("Drake", "One Dance (feat. Wizkid & Kyla)", 10, custom);
+    index.AddTrack("Drake", "One Dance", 5, custom);
+    index.AddTrack("Future & Drake", "Life Is Good", 7, custom);
+    index.AddTrack("Kanye West", "Song (feat. Drake)", 3, custom);
+    index.AddAlbum("Yeat", "ADL", 20, custom);
+    index.AddAlbum("Yeat & Don Toliver", "ADL - Single", 4, custom);
+    Equal(25L, index.ForArtist("Drake"));
+    Equal(25L, index.ForArtist(" drake "));
+    Equal(0L, index.ForArtist("Nobody"));
+    Equal<long?>(15, index.ForTrack("One Dance", "Drake", custom));
+    Equal<long?>(15, index.ForTrack("One Dance (feat. Wizkid & Kyla)", "Drake & Wizkid", custom));
+    Equal(24L, index.ForAlbum("ADL", "Yeat", custom));
+    Equal(4L, index.ForAlbum("ADL", "Don Toliver", custom));
+    Equal<long?>(null, new ListensIndex().ForTrack("One Dance", "Drake", custom));
+});
+Test("Your listens scans every page of the library and retries", () =>
+{
+    var failures = 1;
+    Task<JsonNode> Request(Dictionary<string, string> args)
+    {
+        if (args["method"] == "user.getTopAlbums" && failures-- > 0) throw new HttpRequestException("offline");
+        var page = int.Parse(args["page"]);
+        return Task.FromResult(JsonNode.Parse(args["method"] == "user.getTopTracks"
+            ? $$$"""{"toptracks":{"@attr":{"totalPages":"2"},"track":[{"name":"Track {{{page}}}","playcount":"{{{page}}}","artist":{"name":"A & B"}}]}}"""
+            : """{"topalbums":{"@attr":{"totalPages":"1"},"album":{"name":"Album","playcount":"6","artist":{"name":"A"}}}}""")!);
+    }
+    var progress = new List<double>();
+    var index = YourListens.BuildIndexAsync(Request, "someone", [], progress.Add).GetAwaiter().GetResult();
+    Equal(3L, index.ForArtist("B"));
+    Equal(3L, index.ForArtist("A & B"));
+    Equal(6L, index.ForAlbum("Album", "A", []));
+    Equal(3, progress.Count);
+    Equal(true, progress.Zip(progress.Skip(1)).All(p => p.First <= p.Second) && progress[^1] < 1);
+    Equal(true, index.Tracks != null);
+});
+Test("Preferred covers are only used for the Pro account they were loaded for", () =>
+{
+    var subscriber = "1";
+    Task<JsonNode> Request(Dictionary<string, string> args) => Task.FromResult(JsonNode.Parse(args["method"] == "user.getInfo"
+        ? $$$"""{"user":{"subscriber":"{{{subscriber}}}"}}"""
+        : """{"topalbums":{"@attr":{"totalPages":"1"},"album":[{"name":"Solar Eclipse","artist":{"name":"Drake"},"image":[{"#text":"https://lastfm.freetls.fastly.net/i/u/300x300/preferred.jpg","size":"extralarge"}]}]}}""")!);
+    var user = "pro";
+    PreferredCovers.CurrentUser = () => user;
+    PreferredCovers.LoadAsync(Request, "Pro").GetAwaiter().GetResult();
+    var preferred = PreferredCovers.Find("drake", "SOLAR ECLIPSE");
+    Equal("https://lastfm.freetls.fastly.net/i/u/300x300/preferred.jpg", preferred?.AbsoluteUri);
+    var other = new Uri("https://lastfm.freetls.fastly.net/i/u/300x300/default.jpg");
+    Equal(preferred, PreferredCovers.Prepend([other], "Drake", "Solar Eclipse")[0]);
+    Equal(2, PreferredCovers.Prepend([other, preferred!], "Drake", "Solar Eclipse").Length);
+    Equal(other, PreferredCovers.Prepend([other], "Drake", "Another Album")[0]);
+    user = "someone else";
+    Equal<Uri?>(null, PreferredCovers.Find("Drake", "Solar Eclipse"));
+    subscriber = "0";
+    user = "free";
+    PreferredCovers.LoadAsync(Request, "free").GetAwaiter().GetResult();
+    Equal<Uri?>(null, PreferredCovers.Find("Drake", "Solar Eclipse"));
+    user = "pro";
+    PreferredCovers.LoadAsync(Request, "pro").GetAwaiter().GetResult();
+    Equal(preferred, PreferredCovers.Find("Drake", "Solar Eclipse"));
+});
+
+try { Directory.Delete(testFolder, true); } catch { }
 Console.WriteLine($"{passed} tests passed.");
+
+sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(respond(request));
+}

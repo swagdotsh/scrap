@@ -1,0 +1,87 @@
+{
+    "manifest_version": 3,
+    "name": "scrap",
+    "description": "Scrobbles what you play on SoundCloud, YouTube Music, YouTube, Spotify, Apple Music and [untitled] in your browser to last.fm through scrap for Windows.",
+    "version": "2.1",
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAkhmJ2x+DVnqaSTDStHs9eZ+vfBfFvlQHCjIzwZYBH8ho8daQOoIthvptPovW3/RmItc8v8Wsjb2Kkcm2Tyk5Dv5XN1C2HDbInd4/dpy/BJg28M/5KGlNpnmKzdJE/fHAX1qIA0F7X07FS1fDOdUS5JEmLO7dGltN7HW7Tl+VH57B9a1bG/myZ/cvJ7Nz3SQbtAcdzMJ6WdRhcsTHQHlo+AKnttIayNPErJaBUPkV1aZdG+0ExGeY1rhmZ5GynTYMcGPkjWf14nr0HiQWUhl3JFXQ17xmdKpW53PdjT/dTj6hLBL4PdtHTL7CyYqzbo3iedh7qUuXVqs+mL2U9oYMcQIDAQAB",
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "scrap@swagrelated.com",
+            "strict_min_version": "121.0"
+        }
+    },
+    "icons": {
+        "48": "icon-48.png",
+        "96": "icon-96.png",
+        "128": "icon-128.png",
+        "256": "icon-256.png",
+        "512": "icon-512.png"
+    },
+    "background": {
+        "service_worker": "background.js",
+        "scripts": [
+            "background.js"
+        ]
+    },
+    "content_scripts": [
+        {
+            "matches": [
+                "https://soundcloud.com/*",
+                "https://m.soundcloud.com/*",
+                "https://music.youtube.com/*",
+                "https://www.youtube.com/*",
+                "https://open.spotify.com/*",
+                "https://music.apple.com/*",
+                "https://beta.music.apple.com/*",
+                "https://untitled.stream/*",
+                "https://www.untitled.stream/*"
+            ],
+            "js": [
+                "content.js"
+            ],
+            "run_at": "document_idle"
+        }
+    ],
+    "permissions": [
+        "nativeMessaging",
+        "scripting"
+    ],
+    "action": {
+        "default_popup": "popup.html",
+        "default_title": "scrap",
+        "default_icon": {
+            "48": "icon-48.png",
+            "96": "icon-96.png",
+            "128": "icon-128.png"
+        }
+    },
+    "web_accessible_resources": [
+        {
+            "resources": [
+                "page.js"
+            ],
+            "matches": [
+                "https://soundcloud.com/*",
+                "https://m.soundcloud.com/*",
+                "https://music.youtube.com/*",
+                "https://www.youtube.com/*",
+                "https://open.spotify.com/*",
+                "https://music.apple.com/*",
+                "https://beta.music.apple.com/*",
+                "https://untitled.stream/*",
+                "https://www.untitled.stream/*"
+            ]
+        }
+    ],
+    "host_permissions": [
+        "https://soundcloud.com/*",
+        "https://m.soundcloud.com/*",
+        "https://music.youtube.com/*",
+        "https://www.youtube.com/*",
+        "https://open.spotify.com/*",
+        "https://music.apple.com/*",
+        "https://beta.music.apple.com/*",
+        "https://untitled.stream/*",
+        "https://www.untitled.stream/*"
+    ]
+}

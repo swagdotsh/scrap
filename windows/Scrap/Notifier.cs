@@ -15,6 +15,7 @@ public sealed class Notifier : IDisposable
     public bool Milestones { get; set; } = LocalStore.Load("notify-milestones.json", true);
     public bool NewArtists { get; set; } = LocalStore.Load("notify-new-artists.json", true);
     public bool WeeklyReports { get; set; } = LocalStore.Load("notify-weekly-report.json", true);
+    public bool ListensReminders { get; set; } = LocalStore.Load("notify-listens-refresh.json", true);
 
     public Notifier(LastFmClient lastFm)
     {
@@ -37,12 +38,28 @@ public sealed class Notifier : IDisposable
         LocalStore.Save("notify-milestones.json", Milestones);
         LocalStore.Save("notify-new-artists.json", NewArtists);
         LocalStore.Save("notify-weekly-report.json", WeeklyReports);
+        LocalStore.Save("notify-listens-refresh.json", ListensReminders);
     }
 
     public async Task RefreshAsync()
     {
         CheckWeeklyReport();
+        try { CheckListensReminder(); } catch { }
         await CheckMilestoneAsync();
+    }
+
+    /// Two weeks after a "Your listens" scan, a reminder to rescan, once per scan. Checked every hour, since
+    /// notifications can't be scheduled ahead of time here like on the Mac.
+    public void CheckListensReminder()
+    {
+        if (!ListensReminders || lastFm.Username is not { } user || YourListens.Shared.Index(user) is not { } index) return;
+        if (DateTimeOffset.UtcNow - index.ScannedAt < YourListens.ReminderInterval) return;
+        var reminded = LocalStore.Load("listens-reminders.json", new Dictionary<string, DateTimeOffset>());
+        var key = user.ToLowerInvariant();
+        if (reminded.TryGetValue(key, out var scan) && scan >= index.ScannedAt) return;
+        reminded[key] = index.ScannedAt;
+        LocalStore.Save("listens-reminders.json", reminded);
+        Post("Time to refresh your listens", "It's been 2 weeks. Rescan your library in scrap's settings so Your listens includes your latest scrobbles.", "settings");
     }
 
     public void CheckWeeklyReport()
@@ -86,22 +103,25 @@ public sealed class Notifier : IDisposable
 
     public void DidScrobble(PlayingTrack track)
     {
+        if (lastFm.Username is not { } user) return;
         var artist = track.Artist.ToLowerInvariant();
-        sessionPlays[artist] = sessionPlays.GetValueOrDefault(artist) + 1;
+        // Plays and discoveries are counted per account, since an artist can be new to one account but not another.
+        var accountArtist = user.ToLowerInvariant() + "|" + artist;
+        sessionPlays[accountArtist] = sessionPlays.GetValueOrDefault(accountArtist) + 1;
         if (sessionPlays.Values.Sum() % 10 == 0) _ = CheckMilestoneAsync();
-        if (!NewArtists || lastFm.Username is not { } user || !checkedArtists.Add(artist)) return;
+        if (!NewArtists || !checkedArtists.Add(accountArtist)) return;
         var notified = LocalStore.Load("notified-new-artists.json", new HashSet<string>(StringComparer.Ordinal));
-        if (notified.Contains(artist)) return;
-        _ = CheckNewArtistAsync(track, artist, user, notified);
+        if (notified.Contains(artist) || notified.Contains(accountArtist)) return;
+        _ = CheckNewArtistAsync(track, accountArtist, user, notified);
     }
 
-    private async Task CheckNewArtistAsync(PlayingTrack track, string artist, string user, HashSet<string> notified)
+    private async Task CheckNewArtistAsync(PlayingTrack track, string accountArtist, string user, HashSet<string> notified)
     {
         try
         {
             var json = await lastFm.RequestAsync(new() { ["method"] = "artist.getInfo", ["artist"] = track.Artist, ["username"] = user });
-            if (MusicPresentation.Count(json["artist"]?["stats"]?["userplaycount"]) is not { } total || total > sessionPlays.GetValueOrDefault(artist, 1)) return;
-            notified.Add(artist);
+            if (MusicPresentation.Count(json["artist"]?["stats"]?["userplaycount"]) is not { } total || total > sessionPlays.GetValueOrDefault(accountArtist, 1)) return;
+            notified.Add(accountArtist);
             LocalStore.Save("notified-new-artists.json", notified);
             Post("New artist discovered", $"You scrobbled {track.Artist} for the first time.", "reports");
         }

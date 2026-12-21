@@ -17,7 +17,7 @@ public sealed class ChartGalleryWindow : Window
     private int version;
     public bool IsClosed { get; private set; }
 
-    public ChartGalleryWindow(string kind, Func<ChartPeriod, Task<List<ChartEntry>>> load, Func<Image, ChartEntry, Func<bool>, Task> artwork)
+    public ChartGalleryWindow(string kind, Func<ChartPeriod, Task<List<ChartEntry>>> load, Func<Image, ChartEntry, Func<bool>, Task> artwork, Action<Uri> open)
     {
         this.kind = kind; this.load = load; this.artwork = artwork;
         SystemBackdrop = new MicaBackdrop();
@@ -29,7 +29,7 @@ public sealed class ChartGalleryWindow : Window
             presenter.PreferredMinimumHeight = 320;
         }
         root.Background = (Brush)Application.Current.Resources["ApplicationPageBackgroundThemeBrush"];
-        grid.ItemClick += async (_, e) => { if (e.ClickedItem is FrameworkElement { Tag: Uri url }) await Launcher.LaunchUriAsync(url); };
+        grid.ItemClick += (_, e) => { if (e.ClickedItem is FrameworkElement { Tag: Uri url }) open(url); };
         root.Children.Add(grid); root.Children.Add(progress); root.Children.Add(message);
         Content = root;
         Closed += (_, _) => { IsClosed = true; version++; };
@@ -70,7 +70,7 @@ public sealed class ChartGalleryWindow : Window
             Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"]
         });
         var stack = new StackPanel { Width = 150, Spacing = 3, Tag = entry.Url, Margin = new Thickness(0, 0, 0, 10) };
-        ToolTipService.SetToolTip(stack, $"Open {entry.Name} on last.fm");
+        ToolTipService.SetToolTip(stack, entry.Name);
         stack.Children.Add(cover);
         stack.Children.Add(new TextBlock { Text = entry.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 4, 0, 0) });
         var secondary = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];

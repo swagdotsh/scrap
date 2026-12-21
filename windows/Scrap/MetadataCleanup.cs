@@ -8,18 +8,9 @@ public sealed record MetadataCleanup(bool FirstArtistOnly = false, bool RemoveAl
 
     public PlayingTrack Apply(PlayingTrack track, string source)
     {
-        var isAppleMusic = source.Contains("AppleMusic", StringComparison.OrdinalIgnoreCase);
-        var artist = track.Artist;
-        if (isAppleMusic && FirstArtistOnly && !ArtistsToPreserve.Contains(artist, StringComparer.OrdinalIgnoreCase))
-        {
-            foreach (var marker in new[] { " & ", " feat. ", " feat ", " ft. ", " ft ", ", ", " / ", " x " })
-            {
-                var boundary = artist.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-                if (boundary > 0) { artist = artist[..boundary].Trim(); break; }
-            }
-        }
+        var artist = FirstArtistOnly ? PrimaryArtist(track.Artist, ArtistsToPreserve) : track.Artist;
         var album = track.Album;
-        if (isAppleMusic && RemoveAlbumSuffixes)
+        if (RemoveAlbumSuffixes)
         {
             const string editionSuffix = " (Apple Music Edition)";
             if (RemoveAppleMusicEdition && album.EndsWith(editionSuffix, StringComparison.Ordinal))
@@ -30,6 +21,53 @@ public sealed record MetadataCleanup(bool FirstArtistOnly = false, bool RemoveAl
         }
         var title = RemoveFeaturedArtists ? RemovingFeaturedArtists(track.Title) : track.Title;
         return track with { Title = title, Artist = artist, Album = album, OriginalTitle = track.Title, OriginalArtist = track.Artist, OriginalAlbum = track.Album };
+    }
+
+    /// What separates artists in a credit like "Drake, Future & Molly Santana".
+    private static readonly string[] Separators = [" & ", ", ", " feat. ", " feat ", " ft. ", " ft ", " / ", " x "];
+
+    /// The first artist of a credit. Names on your own list or the shared preserved list (like "Earth, Wind & Fire")
+    /// are kept whole; when several match, the longest wins.
+    public static string PrimaryArtist(string artist, IEnumerable<string>? custom = null, IEnumerable<string>? shared = null)
+    {
+        var keep = -1;
+        foreach (var name in (custom ?? []).Concat(shared ?? PreservedArtistList.Names))
+        {
+            if (name.Length <= keep || !artist.StartsWith(name, StringComparison.OrdinalIgnoreCase)) continue;
+            var rest = artist[name.Length..];
+            if (rest.Length == 0 || Separators.Any(s => rest.StartsWith(s, StringComparison.OrdinalIgnoreCase))) keep = name.Length;
+        }
+        if (keep > 0) return artist[..keep];
+        var boundary = Separators.Select(s => artist.IndexOf(s, StringComparison.OrdinalIgnoreCase)).Where(i => i > 0).DefaultIfEmpty(-1).Min();
+        return boundary > 0 ? artist[..boundary].Trim() : artist;
+    }
+
+    /// Every artist in a credit, in order, using the same rules as PrimaryArtist.
+    public static List<string> CreditedArtists(string artist, IEnumerable<string>? custom = null, IEnumerable<string>? shared = null)
+    {
+        var customNames = (custom ?? []).ToArray();
+        var sharedNames = (shared ?? PreservedArtistList.Names).ToArray();
+        var names = new List<string>();
+        var remaining = artist.Trim();
+        while (remaining.Length > 0)
+        {
+            var first = PrimaryArtist(remaining, customNames, sharedNames);
+            var consumed = remaining.IndexOf(first, StringComparison.Ordinal) + first.Length;
+            remaining = remaining[Math.Max(first.Length, consumed)..];
+            if (Separators.FirstOrDefault(s => remaining.StartsWith(s, StringComparison.OrdinalIgnoreCase)) is { } separator)
+                remaining = remaining[separator.Length..];
+            remaining = remaining.TrimStart();
+            var name = first.Trim();
+            if (name.Length > 0 && !names.Contains(name, StringComparer.OrdinalIgnoreCase)) names.Add(name);
+        }
+        return names;
+    }
+
+    /// The first credited artist of a collaboration, or null when the credit is a single artist.
+    public static string? LeadArtist(string artist, IEnumerable<string>? custom = null, IEnumerable<string>? shared = null)
+    {
+        var credited = CreditedArtists(artist, custom, shared);
+        return credited.Count > 1 && !string.Equals(credited[0], artist, StringComparison.OrdinalIgnoreCase) ? credited[0] : null;
     }
 
     public static string RemovingFeaturedArtists(string title)
