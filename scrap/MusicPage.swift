@@ -338,6 +338,7 @@ struct MusicPageView: View {
     @State private var tagYourScrobbles: Int?
     @State private var similarTagLinks: [MusicLink] = []
     @State private var showingListensInfo = false
+    @State private var creditedScrobbles: [String: Int] = [:]
     @ObservedObject private var listens = YourListens.shared
 
     private var title: String { info?.name ?? item.name }
@@ -360,6 +361,7 @@ struct MusicPageView: View {
                 hero
                 if let info {
                     statsSection(info)
+                    if lastFM.username != nil, creditedArtists.count > 1 { collaborationSection }
                     if !info.tags.isEmpty {
                         Section("Tags") { TagChips(tags: info.tags) }
                     }
@@ -394,6 +396,7 @@ struct MusicPageView: View {
         .task { await loadInfo() }
         .task { await loadRelated() }
         .task(id: info?.userScrobbles) { await loadYours() }
+        .task(id: "\(creditedArtists)|\(listens.index(for: lastFM.username) == nil)") { await loadCreditedScrobbles() }
         .task(id: tagArtistNames?.count) { await loadYourTag() }
         .task(id: "\(info?.name ?? "")|\(tagArtistNames?.count ?? -1)") {
             guard let info else { return }
@@ -476,8 +479,65 @@ struct MusicPageView: View {
 
     private var showsListens: Bool {
         switch item {
-        case .artist, .album, .track: lastFM.username != nil
+        case .artist: lastFM.username != nil && creditedArtists.count < 2
+        case .album, .track: lastFM.username != nil
         default: false
+        }
+    }
+
+    private var creditedArtists: [String] {
+        guard isArtist else { return [] }
+        let preserved = UserDefaults.standard.string(forKey: "preservedArtistNames") ?? LastFMClient.defaultPreservedArtistNames
+        return Array(LastFMClient.creditedArtists(in: title, preservedArtistNames: preserved).prefix(9))
+    }
+
+    @ViewBuilder
+    private var collaborationSection: some View {
+        let index = listens.index(for: lastFM.username)
+        Section {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(creditedArtists, id: \.self) { artist in
+                    Link(destination: MusicItem.artist(artist).url) {
+                        HStack(spacing: 10) {
+                            ArtistPortrait(name: artist, size: 40).clipShape(Circle())
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(artist).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                Text(creditedCount(artist, index))
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(6)
+                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        } header: {
+            Text(index == nil ? "Your scrobbles by artist" : "Your listens by artist")
+        } footer: {
+            if let index {
+                Text("Every scrobble that credits each artist, from your library as of \(index.scannedAt.formatted(date: .abbreviated, time: .omitted)).")
+            } else {
+                Text("Scan your library in Settings to see listens, which include collaborations and features.")
+            }
+        }
+    }
+
+    private func creditedCount(_ artist: String, _ index: ListensIndex?) -> String {
+        if let index { return "\(index.listens(forArtist: artist).formatted()) listens" }
+        guard let plays = creditedScrobbles[artist] else { return "…" }
+        return plays < 0 ? "—" : "\(plays.formatted()) scrobbles"
+    }
+
+    private func loadCreditedScrobbles() async {
+        let artists = creditedArtists
+        guard lastFM.username != nil, artists.count > 1, listens.index(for: lastFM.username) == nil else { return }
+        for artist in artists where creditedScrobbles[artist] == nil {
+            let plays = try? await lastFM.musicPageInfo(.artist(artist)).userScrobbles
+            guard !Task.isCancelled else { return }
+            creditedScrobbles[artist] = plays ?? -1
         }
     }
 
