@@ -3,6 +3,60 @@
     <channel>
         <title>scrap</title>
         <item>
+            <title>2.0</title>
+            <pubDate>Fri, 04 Dec 2026 16:16:57 +0100</pubDate>
+            <link>https://github.com/swagdotsh/scrap/releases/tag/v2.0</link>
+            <sparkle:version>2.0</sparkle:version>
+            <sparkle:shortVersionString>2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
+            <description sparkle:format="plain-text"><![CDATA[## Artist, album, track & tag pages
+- Clicking an artist, album, track or tag anywhere in scrap now opens its page inside scrap instead of on last.fm. Pages open in their own resizable window, with a **Back** button (**Command**/**Ctrl** + **[**) and a **Share** menu whose first item is **Open in last.fm**.
+- Each page shows listeners, scrobbles and your own scrobbles, tags, an About section, and a **Your scrobbles** chart with one bar per month for the last 12 months.
+- Artist pages show popular tracks and albums, your top tracks and albums by that artist, and similar artists.
+- Album pages show the full tracklist and more albums by the artist. Track pages show similar tracks.
+- Tag pages show the tag's popular artists, albums and tracks, and your own top artists, albums and tracks for that tag.
+
+## Collaborations
+- Songs by several artists (like _Drake, Future & Molly Santana_) get a switcher in the About section: **All artists** shows the combined credit, and each artist's tab shows their own bio, play count, top albums & tracks, tags and similar artists. When last.fm has no bio for the combined credit, scrap opens on the first artist's tab.
+- Collaborations show a collage of the credited artists' photos everywhere in scrap: two side by side, three as one on the left with two stacked on the right, and up to 9 in up to three columns. The first artists get the biggest tiles, and the image stays square.
+- Bands and duos with "&" or commas in their names (like _Earth, Wind & Fire_, _Tyler, The Creator_ or _Simon & Garfunkel)_ stay whole, using a shared list of 400+ acts that scrap checks for changes on GitHub once a week. Add your own names in **Settings > General**. Suggestions for the shared list are welcome as pull requests.
+
+## Safari scrobbling
+- Scrobble SoundCloud, YouTube Music, YouTube, Spotify, Apple Music and [untitled] (untitled.stream) on the web in Safari with scrap's new Safari extension.
+- Choose sites in **Settings > Safari Scrobbling**, and turn it on or off from scrap's button in the Safari toolbar or by right-clicking the menu bar icon > **Safari Scrobbling**.
+- YouTube scrobbles songs and videos from Official Artist Channels, and other videos only when the title reads "Artist - Title" (or turn on **Scrobble any video anyway**).
+- To set it up, open **Safari > Settings > Extensions** and turn on **scrap**. The extension isn't signed yet, so first turn on **Safari > Settings > Advanced > Show features for web developers**, then **Settings > Developer > Allow unsigned extensions**.
+
+## Profile
+- Shows the date you joined last.fm under your scrobble count.
+- New **last.fm and You** row with how many different artists, albums and tracks you've scrobbled ever.
+- New chart periods: **Last 24 hours**, **Last 6 months** and the current year (**2026**).
+
+## Now Playing
+- Apple Music covers are read straight from the Music app, so they show up faster.
+- The top albums under **About *artist*** no longer list the same album twice (for example the explicit and deluxe versions).
+- The artist and album line under the track title is bigger.
+- **Read more on last.fm** is now **More about *artist***, which opens the artist's page in scrap.
+- Tracks scrobbled from somewhere else now say **Now playing from another scrobbler**.
+- **Now playing from** shows the service's icon next to its name (Apple Music, Spotify, SoundCloud, YouTube, YouTube Music, a CD for [untitled], and the last.fm logo for another scrobbler). The icons follow light and dark mode.
+- Long **About *artist*** headings now wrap left-aligned instead of centered.
+
+## Discord Rich Presence
+- Spotify, [untitled], SoundCloud and YouTube Music can each show as their own Discord app, so your status reads "Listening to Spotify" instead of "Listening to Apple Music". untitled.stream shows as [untitled].
+- Songs playing in Safari use the cover or thumbnail from the site on Discord when last.fm has none, or always with the **Music app (your artwork)** cover option.
+- When last.fm has no cover for a collaboration (for example _Solar Eclipse_ by _Drake & Don Toliver_), Discord shows the first artist's cover for that album instead (_Solar Eclipse_ by _Drake_).
+
+## macOS Menu bar
+- The menu bar window now stays fully on screen wherever the icon sits.
+
+## Settings
+- Added a **Support development** section with a Ko-fi button at the bottom of **Settings > General**.
+
+**Full Changelog**: https://github.com/swagdotsh/scrap/compare/v1.9...v2.0
+]]></description>
+            <enclosure url="https://github.com/swagdotsh/scrap/releases/download/v2.0/scrap-v2.0-universal.zip" length="6567506" type="application/octet-stream" sparkle:edSignature="JRpirjCtQEMuypUQPkiH341STdq3FcK19LS3T3857Voh4vcwb+4QvjwzwstBF10iLOr3l+9poquAKydmxaxoBw=="/>
+        </item>
+        <item>
             <title>1.9</title>
             <pubDate>Tue, 17 Nov 2026 10:16:41 +0100</pubDate>
             <link>https://github.com/swagdotsh/scrap/releases/tag/v1.9</link>
@@ -74,45 +128,6 @@
 **Full Changelog**: https://github.com/swagdotsh/scrap/compare/v1.7...v1.8
 ]]></description>
             <enclosure url="https://github.com/swagdotsh/scrap/releases/download/v1.8/scrap-v1.8-universal.zip" length="4852861" type="application/octet-stream" sparkle:edSignature="vDS1fifu6gTp6i2aqGo67aWTrhAxRhB/hPAxJQ/Kw289b/fKHGeCNRpvs2Ltn3hZ9G0EuXJ0NS2iMqf/lklfCg=="/>
-        </item>
-        <item>
-            <title>1.7</title>
-            <pubDate>Wed, 21 Oct 2026 22:01:02 +0200</pubDate>
-            <link>https://github.com/swagdotsh/scrap/releases/tag/v1.7</link>
-            <sparkle:version>1.7</sparkle:version>
-            <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.6</sparkle:minimumSystemVersion>
-            <description sparkle:format="plain-text"><![CDATA[## Reports
-- Added a **Reports** page with your weekly report (Saturday to Friday): scrobbles compared with the previous week, your top artist, album and track, and the new artists, albums and tracks you discovered.
-
-## Notifications
-- Get notified every 5,000 scrobbles, when you discover a new artist, and when your weekly report is ready every Friday at 16:00 Central European Time. Clicking a notification opens the matching page.
-- Turn each one on or off in **Preferences → General → Notifications**.
-
-## Profile
-- Choose the period for your top artists, albums and tracks: last 7 days, 30 days, 365 days or all time.
-- **See more** opens a window with your top 50 for that chart and period.
-
-## Now Playing
-- Added animated album covers, with an option to prioritize fetching them.
-
-## Scrobbles
-- Shows what you're playing on another device, according to last.fm, and refreshes every 30 seconds while open.
-
-## Friends
-- Fixed friends always showing no recent listening. Each friend now shows their latest scrobble and whether they're listening right now.
-
-## Settings
-- Added **Remove “(feat.)” and “(with)” from song titles**.
-- Added **Include (Apple Music Edition)** to the album suffix cleanup.
-
-## Other
-- The session key is no longer sent in request URLs.
-- scrap remembers the page you were on.
-
-**Full Changelog**: https://github.com/swagdotsh/scrap/compare/v1.6...v1.7
-]]></description>
-            <enclosure url="https://github.com/swagdotsh/scrap/releases/download/v1.7/scrap-v1.7-universal.zip" length="4030819" type="application/octet-stream" sparkle:edSignature="3xF1RnU8M9y0+/inPHSBiio3x9GFXeJnvtJmGgx7twqLEjlF6RWe9mLsmGHtQvkn9sRXitF9upT/zHj/WNVgBA=="/>
         </item>
     </channel>
 </rss>
