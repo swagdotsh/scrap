@@ -1029,6 +1029,13 @@ Test("Preferred covers are only used for the Pro account they were loaded for", 
     Equal(preferred, PreferredCovers.Find("Drake", "Solar Eclipse"));
 });
 
+Test("Discord uses preferred covers by default, also with settings saved before the option existed", () =>
+{
+    Equal(true, new DiscordPresenceSettings().UsePreferredCovers);
+    Equal(true, System.Text.Json.JsonSerializer.Deserialize<DiscordPresenceSettings>("""{"Enabled":true,"ShowCover":true}""")!.UsePreferredCovers);
+    Equal(false, System.Text.Json.JsonSerializer.Deserialize<DiscordPresenceSettings>("""{"UsePreferredCovers":false}""")!.UsePreferredCovers);
+});
+
 try { Directory.Delete(testFolder, true); } catch { }
 Console.WriteLine($"{passed} tests passed.");
 

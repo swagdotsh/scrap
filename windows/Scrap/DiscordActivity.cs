@@ -67,6 +67,8 @@ public sealed record DiscordPresenceSettings
     public DiscordStatusSource StatusSource { get; init; } = DiscordStatusSource.State;
     public bool ShowCover { get; init; } = true;
     public DiscordCoverSource CoverSource { get; init; } = DiscordCoverSource.LastFm;
+    /// last.fm Pro members' preferred album covers instead of last.fm's default ones.
+    public bool UsePreferredCovers { get; init; } = true;
     public bool ShowTimestamps { get; init; } = true;
     public bool LinkNames { get; init; } = true;
     public bool UseScrobbleCleanup { get; init; } = true;

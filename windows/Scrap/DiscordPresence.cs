@@ -132,7 +132,7 @@ public sealed class DiscordPresence : IDisposable
         if (rawTrack is { } raw && trackKey is { } key && Info != null)
         {
             var display = DisplayTrack(raw);
-            var changed = display != Info.Track || settings.CoverSource != previous.CoverSource;
+            var changed = display != Info.Track || settings.CoverSource != previous.CoverSource || settings.UsePreferredCovers != previous.UsePreferredCovers;
             if (changed) Info = Info with { Track = display, CoverUrl = coverCache.GetValueOrDefault(CoverKey(display, key)), SpotifyUrl = DiscordLinks.SpotifyUrl(display, source, trackId) };
             if (changed || settings.Enabled && !previous.Enabled) StartLookups(display, key);
         }
@@ -303,9 +303,11 @@ public sealed class DiscordPresence : IDisposable
 
     // Lookups
 
-    /// last.fm covers are shared per album; the music app's artwork can differ per track.
+    /// last.fm covers are shared per album; the music app's artwork can differ per track. Preferred covers get their
+    /// own entries, so turning them on or off looks the cover up again.
     private string CoverKey(PlayingTrack track, string key) =>
-        Settings.CoverSource == DiscordCoverSource.MusicApp ? "app\u001F" + key : (track.Artist + "\u001F" + track.Album).ToLowerInvariant();
+        (Settings.UsePreferredCovers ? "" : "default\u001F") +
+        (Settings.CoverSource == DiscordCoverSource.MusicApp ? "app\u001F" + key : (track.Artist + "\u001F" + track.Album).ToLowerInvariant());
 
     private void StartLookups(PlayingTrack track, string key)
     {
@@ -415,6 +417,10 @@ public sealed class DiscordPresence : IDisposable
     {
         if (!client.Configured) return null;
         var candidates = await CoverCandidatesAsync(track.Artist, track);
+        // A last.fm Pro member's preferred cover for the album comes first, also when it's filed under the lead artist.
+        if (Settings.UsePreferredCovers && track.Album.Length > 0 &&
+            (PreferredCovers.Find(track.Artist, track.Album) ?? (MetadataCleanup.LeadArtist(track.Artist, Credits) is { } leadArtist ? PreferredCovers.Find(leadArtist, track.Album) : null)) is { } preferred)
+            candidates = [preferred, .. candidates.Where(u => u != preferred)];
         // A collaboration's album is often filed under the combined credit without a cover (like "Solar Eclipse" by
         // "Drake & Don Toliver"), while the lead artist's has one. The cover is cached under the original credit.
         if (candidates.Count == 0 && !cancel.IsCancellationRequested && MetadataCleanup.LeadArtist(track.Artist, Credits) is { } lead)

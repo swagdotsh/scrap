@@ -35,7 +35,7 @@ public sealed partial class MainWindow
             box.TextChanged += (_, _) => DiscordSettingsChanged();
         foreach (var choice in new[] { DiscordStatusChoice, DiscordCoverChoice, DiscordPausedChoice, DiscordButton1Choice, DiscordButton2Choice })
             choice.SelectionChanged += (_, _) => DiscordSettingsChanged();
-        foreach (var check in new[] { DiscordCoverCheck, DiscordTimeCheck, DiscordLinksCheck, DiscordCleanupCheck })
+        foreach (var check in new[] { DiscordCoverCheck, DiscordPreferredCoversCheck, DiscordTimeCheck, DiscordLinksCheck, DiscordCleanupCheck })
             check.Click += (_, _) => DiscordSettingsChanged();
         RenderDiscordStatus();
     }
@@ -69,6 +69,7 @@ public sealed partial class MainWindow
             DiscordStatusChoice.SelectedIndex = Array.IndexOf(DiscordLabels.StatusSources, settings.StatusSource);
             DiscordCoverCheck.IsChecked = settings.ShowCover;
             DiscordCoverChoice.SelectedIndex = (int)settings.CoverSource;
+            DiscordPreferredCoversCheck.IsChecked = settings.UsePreferredCovers;
             DiscordTimeCheck.IsChecked = settings.ShowTimestamps;
             DiscordLinksCheck.IsChecked = settings.LinkNames;
             DiscordCleanupCheck.IsChecked = settings.UseScrobbleCleanup;
@@ -91,6 +92,7 @@ public sealed partial class MainWindow
         StatusSource = DiscordLabels.StatusSources[Math.Max(0, DiscordStatusChoice.SelectedIndex)],
         ShowCover = DiscordCoverCheck.IsChecked == true,
         CoverSource = (DiscordCoverSource)Math.Max(0, DiscordCoverChoice.SelectedIndex),
+        UsePreferredCovers = DiscordPreferredCoversCheck.IsChecked == true,
         ShowTimestamps = DiscordTimeCheck.IsChecked == true,
         LinkNames = DiscordLinksCheck.IsChecked == true,
         UseScrobbleCleanup = DiscordCleanupCheck.IsChecked == true,

@@ -202,6 +202,10 @@
                       <CheckBox x:Name="DiscordCoverCheck" Content="Show the album cover"/>
                       <StackPanel x:Name="DiscordCoverOptions" Spacing="4" Margin="28,0,0,0">
                         <ComboBox x:Name="DiscordCoverChoice" Header="Cover from"><ComboBoxItem Content="last.fm"/><ComboBoxItem Content="Music app (your artwork)"/></ComboBox>
+                        <StackPanel Spacing="2">
+                          <CheckBox x:Name="DiscordPreferredCoversCheck" Content="Use your preferred covers (last.fm Pro)"/>
+                          <TextBlock Text="Shows the cover you picked for an album on last.fm instead of last.fm's default one. Only for last.fm Pro members; other accounts always get the default cover." Margin="28,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                        </StackPanel>
                         <TextBlock x:Name="DiscordCoverNote" Text="Uses the artwork Apple Music, Spotify or iTunes shows, including custom covers. Discord can only show covers from a web link, so the artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Songs from your browser use the cover or thumbnail the site shows, without uploading it. Falls back to last.fm when a song has no artwork." FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                       </StackPanel>
                       <CheckBox x:Name="DiscordTimeCheck" Content="Show the time bar"/>
