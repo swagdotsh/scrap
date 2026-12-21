@@ -215,6 +215,7 @@ public sealed class MusicPageWindow : Window
 
         var (stats, yourScrobbles) = Stats(item, info, isTag);
         content.Children.Add(stats);
+        if (CollaborationListens(item, info, active) is { } credits) content.Children.Add(credits);
         if (info.Tags.Count > 0) content.Children.Add(Section(isTag ? "Similar tags" : "Tags", Chips(info.Tags)));
         content.Children.Add(Section("About", About(info)));
         StackPanel? monthly = null;
@@ -365,7 +366,8 @@ public sealed class MusicPageWindow : Window
             }
             Grid.SetColumn(cell, grid.ColumnDefinitions.Count - 1); grid.Children.Add(cell);
         }
-        if (data.User != null && item.Kind is MusicItemKind.Artist or MusicItemKind.Album or MusicItemKind.Track)
+        // A collaboration's own "Your listens" would just repeat Your scrobbles; its artists get a row below instead.
+        if (data.User != null && item.Kind is MusicItemKind.Artist or MusicItemKind.Album or MusicItemKind.Track && CreditedArtists(item, info).Count < 2)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var line = new Rectangle { Width = 1, Fill = Brush("DividerStrokeColorDefaultBrush") };
@@ -375,6 +377,80 @@ public sealed class MusicPageWindow : Window
             Grid.SetColumn(cell, grid.ColumnDefinitions.Count - 1); grid.Children.Add(cell);
         }
         return (grid, yours!);
+    }
+
+    /// The artists credited on a collaboration's artist page ("Yeat & Don Toliver"), split like the collages; up to 9.
+    private static List<string> CreditedArtists(MusicItem item, MusicPageInfo info) =>
+        item.Kind == MusicItemKind.Artist ? MetadataCleanup.CreditedArtists(info.Name, YourListens.Shared.CustomNames()).Take(9).ToList() : [];
+
+    /// On a collaboration's page, a tile per credited artist with their own listens (or, before a library scan, their
+    /// scrobbles). Each tile opens that artist's page.
+    private FrameworkElement? CollaborationListens(MusicItem item, MusicPageInfo info, Func<bool> active)
+    {
+        var artists = CreditedArtists(item, info);
+        if (data.User == null || artists.Count < 2) return null;
+        var grid = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var values = new List<(string Artist, TextBlock Value, FrameworkElement Tile)>();
+        for (var i = 0; i < artists.Count; i++)
+        {
+            if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var artist = artists[i];
+            var photo = new Image { Stretch = Stretch.UniformToFill };
+            var frame = new Grid { Width = 40, Height = 40, CornerRadius = new CornerRadius(20), Background = Brush("CardBackgroundFillColorSecondaryBrush") };
+            frame.Children.Add(new FontIcon { Glyph = "\uE77B", FontSize = 16, Foreground = Brush("TextFillColorTertiaryBrush") });
+            frame.Children.Add(photo);
+            _ = PhotoAsync(photo, artist, active);
+            var value = new TextBlock { Text = "…", FontSize = 12, Foreground = Brush("TextFillColorSecondaryBrush") };
+            var text = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { new TextBlock { Text = artist, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }, value }
+            };
+            var body = new Grid { ColumnSpacing = 10, Padding = new Thickness(6) };
+            body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            body.ColumnDefinitions.Add(new ColumnDefinition());
+            body.Children.Add(frame);
+            Grid.SetColumn(text, 1); body.Children.Add(text);
+            var tile = Clickable(body, MusicItem.ForArtist(artist).Url);
+            tile.Background = Brush("CardBackgroundFillColorDefaultBrush");
+            tile.CornerRadius = new CornerRadius(10);
+            Grid.SetRow(tile, i / 2); Grid.SetColumn(tile, i % 2);
+            grid.Children.Add(tile);
+            values.Add((artist, value, tile));
+        }
+        var section = (StackPanel)Section("Your listens by artist", grid);
+        var heading = (TextBlock)section.Children[0];
+        var version = 0;
+        async void Fill()
+        {
+            var fill = ++version;
+            var known = YourListens.Shared.Index(data.User);
+            heading.Text = known == null ? "Your scrobbles by artist" : "Your listens by artist";
+            if (known is { } index)
+            {
+                foreach (var (artist, value, tile) in values)
+                {
+                    value.Text = $"{index.ForArtist(artist).ToString("N0", CultureInfo.CurrentCulture)} listens";
+                    ToolTipService.SetToolTip(tile, $"Every scrobble that credits {artist}, from your library as of {index.ScannedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)}");
+                }
+                return;
+            }
+            // Before a scan, each artist's own scrobbles from last.fm.
+            foreach (var (artist, value, tile) in values)
+            {
+                ToolTipService.SetToolTip(tile, "Scan your library in scrap's settings to see listens, which include collaborations and features");
+                long? plays = null;
+                try { plays = (await data.InfoAsync(MusicItem.ForArtist(artist))).UserScrobbles; } catch { }
+                if (!active() || fill != version) return;
+                value.Text = plays is { } count ? $"{count.ToString("N0", CultureInfo.CurrentCulture)} scrobbles" : "—";
+            }
+        }
+        Fill();
+        var previous = refreshListens;
+        refreshListens = () => { previous?.Invoke(); Fill(); };
+        return section;
     }
 
     /// "Your listens": every scrobble that credits the artist, album or song, from the library scan in Settings.
