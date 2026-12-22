@@ -454,9 +454,9 @@ struct ContentView: View {
             return Text("You've never scrobbled ") + linkedName(track.artist, url: track.artistURL).bold() + Text(" before.")
         }
         if trackCount == 0 {
-            return Text("You've scrobbled ") + linkedName(track.artist, url: track.artistURL).bold() + Text(" \(artistCount) times, but not this track.")
+            return Text("You've scrobbled ") + linkedName(track.artist, url: track.artistURL).bold() + Text(" \(ListeningDetails.times(artistCount)), but not this track.")
         }
-        return Text("You've scrobbled ") + linkedName(track.artist, url: track.artistURL).bold() + Text(" \(artistCount) times and ") + linkedName(track.title, url: track.trackURL).bold() + Text(" \(trackCount) times.")
+        return Text("You've scrobbled ") + linkedName(track.artist, url: track.artistURL).bold() + Text(" \(ListeningDetails.times(artistCount)) and ") + linkedName(track.title, url: track.trackURL).bold() + Text(" \(ListeningDetails.times(trackCount)).")
     }
 
     private func linkChips(_ links: [MusicLink]) -> some View {
