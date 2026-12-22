@@ -22,6 +22,7 @@ private struct DiscordSettingsPane: View {
     @AppStorage private var statusSource: DiscordStatusSource
     @AppStorage private var showCover: Bool
     @AppStorage private var coverSource: DiscordCoverSource
+    @AppStorage private var usePreferredCovers: Bool
     @AppStorage private var showTimestamps: Bool
     @AppStorage private var linkNames: Bool
     @AppStorage private var useScrobbleCleanup: Bool
@@ -47,6 +48,7 @@ private struct DiscordSettingsPane: View {
         _statusSource = AppStorage(wrappedValue: global.statusSource, key(DiscordKey.statusSource))
         _showCover = AppStorage(wrappedValue: global.showCover, key(DiscordKey.showCover))
         _coverSource = AppStorage(wrappedValue: global.coverSource, key(DiscordKey.coverSource))
+        _usePreferredCovers = AppStorage(wrappedValue: global.usePreferredCovers, key(DiscordKey.usePreferredCovers))
         _showTimestamps = AppStorage(wrappedValue: global.showTimestamps, key(DiscordKey.showTimestamps))
         _linkNames = AppStorage(wrappedValue: global.linkNames, key(DiscordKey.linkNames))
         _useScrobbleCleanup = AppStorage(wrappedValue: global.useScrobbleCleanup, key(DiscordKey.useScrobbleCleanup))
@@ -61,7 +63,8 @@ private struct DiscordSettingsPane: View {
 
     private var settings: DiscordPresenceSettings {
         DiscordPresenceSettings(detailsFormat: detailsFormat, stateFormat: stateFormat, albumFormat: albumFormat,
-                                statusSource: statusSource, showCover: showCover, coverSource: coverSource, showTimestamps: showTimestamps,
+                                statusSource: statusSource, showCover: showCover, coverSource: coverSource,
+                                usePreferredCovers: usePreferredCovers, showTimestamps: showTimestamps,
                                 linkNames: linkNames, useScrobbleCleanup: useScrobbleCleanup, paused: paused,
                                 button1: button1, button1Label: button1Label, button2: button2, button2Label: button2Label)
     }
@@ -137,6 +140,11 @@ private struct DiscordSettingsPane: View {
                                 ForEach(DiscordCoverSource.allCases) { Text($0.label).tag($0) }
                             }
                             .fixedSize()
+                            Toggle("Use your preferred covers (last.fm Pro)", isOn: $usePreferredCovers)
+                            Text("Shows the cover you picked for an album on last.fm instead of last.fm's default one. Only for last.fm Pro members; other accounts always get the default cover.")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.leading, 20)
                             if coverSource == .musicApp {
                                 Text("Uses the artwork in Apple Music or Spotify, including custom covers, and the cover or thumbnail shown in Safari for SoundCloud, YouTube, untitled.stream and the other web players. Discord can only show covers from a web link, so Apple Music artwork is uploaded to litterbox.catbox.moe, where it's public to anyone with the link and expires after 72 hours. Falls back to last.fm when a song has no artwork.")
                                     .font(.caption).foregroundStyle(.secondary)

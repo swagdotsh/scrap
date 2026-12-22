@@ -22,6 +22,7 @@ struct ContentView: View {
     var isMenuBar = false
     @AppStorage("animatedAlbumCovers") private var animatedAlbumCovers = true
     @AppStorage("prioritizeAnimatedCovers") private var prioritizeAnimatedCovers = false
+    @AppStorage("lastFMNowPlayingArtwork") private var lastFMNowPlayingArtwork = false
     @AppStorage("menuBarBackgroundOpacity") private var menuBarBackgroundOpacity = 0.95
     @AppStorage("removeAlbumTypeSuffix") private var removeAlbumTypeSuffix = false
     @AppStorage("removeAppleMusicEdition") private var removeAppleMusicEdition = false
@@ -54,6 +55,8 @@ struct ContentView: View {
     @State private var refreshID = 0
     @State private var remoteUser: String?
     @State private var libraryCounts: [ChartKind: Int] = [:]
+    @State private var pace: PeriodPace?
+    @State private var paceFailed = false
     @State private var localCover: NSImage?
     @State private var libraryCountsUser: String?
 
@@ -243,9 +246,33 @@ struct ContentView: View {
             }
             isLoading = false
         }
+        .task(id: "pace-\(selection == .profile)-\(chartPeriod.rawValue)-\(client.username ?? "")-\(client.canScrobble)-\(refreshID)") {
+            guard selection == .profile, client.canScrobble else { return }
+            await loadPace()
+        }
+        .listensScanBanner()
+        .task(id: "covers-\(client.username ?? "")-\(client.canScrobble)") {
+            guard client.canScrobble else { return }
+            await PreferredCovers.shared.load(lastFM: client)
+        }
         .task(id: "library-\(selection == .profile)-\(profile?.name ?? "")") {
             guard selection == .profile, let profile, libraryCountsUser != profile.name else { return }
             await loadLibraryCounts(profile)
+        }
+    }
+
+    private func loadPace() async {
+        let period = chartPeriod
+        pace = nil
+        paceFailed = false
+        guard period.paceComponent != nil else { return }
+        do {
+            let result = try await client.periodPace(period)
+            guard !Task.isCancelled, period == chartPeriod else { return }
+            pace = result
+        } catch {
+            guard !Task.isCancelled else { return }
+            paceFailed = true
         }
     }
 
@@ -368,7 +395,11 @@ struct ContentView: View {
     }
 
     private var shownLocalCover: NSImage? {
-        shownTrack?.isRemote == false ? localCover : nil
+        guard shownTrack?.isRemote == false else { return nil }
+        // With the last.fm artwork option on, last.fm's cover replaces the app's own; the
+        // local cover is still used when last.fm doesn't have one.
+        if lastFMNowPlayingArtwork, details?.coverImage != nil || details?.coverURL != nil { return nil }
+        return localCover
     }
 
     private func isAnimated(_ image: NSImage?) -> Bool {
@@ -573,7 +604,7 @@ struct ContentView: View {
             } else if let remote = remoteNowPlaying {
                 nowPlayingCard(title: remote.title, artist: remote.artist, url: remote.destination,
                                coverURL: remote.coverURL, alternatives: remote.coverAlternatives,
-                               note: "Playing on another device, according to last.fm")
+                               note: "Playing from another scrobbler, according to last.fm")
             }
             if isLoading { ProgressView() }
             if let pageError { Text(pageError).foregroundStyle(.red) }
@@ -672,7 +703,13 @@ struct ContentView: View {
                             Text(friend.track.map { $0 + (friend.artist.map { " · " + $0 } ?? "") } ?? "No recent listening available")
                                 .foregroundStyle(.secondary)
                             if friend.isNowPlaying {
-                                Label("Now playing", systemImage: "waveform").font(.caption).foregroundStyle(Color.accentColor)
+                                HStack(spacing: 4) {
+                                    Image(systemName: "waveform")
+                                        .symbolEffect(.variableColor.iterative, options: .repeating)
+                                    Text("Now playing")
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
                             } else if let playedAt = friend.playedAt {
                                 Text(playedAt, format: .relative(presentation: .named))
                                     .font(.caption).foregroundStyle(.secondary)
@@ -893,8 +930,18 @@ struct ContentView: View {
                 HStack(alignment: .center, spacing: 14) {
                     profileImage(profile.avatarURL, size: 64, symbol: "person.crop.circle")
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(profile.name).font(.title2.bold())
-                        if !profile.realName.isEmpty { Text(profile.realName).foregroundStyle(.secondary) }
+                        if profile.realName.isEmpty {
+                            HStack(spacing: 6) {
+                                Text(profile.name).font(.title2.bold())
+                                if profile.isPro { ProBadge() }
+                            }
+                        } else {
+                            Text(profile.name).font(.title2.bold())
+                            HStack(spacing: 6) {
+                                Text(profile.realName).foregroundStyle(.secondary)
+                                if profile.isPro { ProBadge() }
+                            }
+                        }
                         Text("\(profile.playCount) scrobbles").font(.caption).foregroundStyle(.secondary)
                         if let registered = profile.registered {
                             Text("Joined \(registered.formatted(.dateTime.day().month(.abbreviated).year()))")
@@ -921,6 +968,9 @@ struct ContentView: View {
                     .labelsHidden().fixedSize()
                 }
                 .padding(.top, 8)
+                if chartPeriod.paceComponent != nil {
+                    PeriodPaceCard(pace: pace?.period == chartPeriod ? pace : nil, failed: paceFailed)
+                }
                 chartSection(.artists, entries: topArtists)
                 chartSection(.albums, entries: topAlbums)
                 chartSection(.tracks, entries: topSongs)
@@ -937,6 +987,14 @@ struct ContentView: View {
                 libraryStat("Albums", systemImage: "square.stack", kind: .albums)
                 libraryStat("Tracks", systemImage: "music.note", kind: .tracks)
             }
+            Group {
+                if let registered = profile?.registered {
+                    Text("Your overall stats: everything you've listened to since you made your last.fm account in \(registered.formatted(.dateTime.month(.wide).year())).")
+                } else {
+                    Text("Your overall stats: everything you've listened to since you made your last.fm account.")
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.top, 4)
     }
@@ -1023,5 +1081,19 @@ struct ContentView: View {
                 }
             }
         }
+    }
+}
+
+/// Small white-on-black "last.fm pro" tag, shown for Pro subscribers.
+struct ProBadge: View {
+    var body: some View {
+        Text("last.fm pro")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.black, in: Capsule())
+            .fixedSize()
+            .accessibilityLabel("last.fm Pro member")
     }
 }

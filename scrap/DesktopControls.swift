@@ -326,6 +326,9 @@ private struct PreferencesView: View {
     @StateObject private var loginItem = LoginItemSettings()
     @AppStorage("animatedAlbumCovers") private var animatedAlbumCovers = true
     @AppStorage("prioritizeAnimatedCovers") private var prioritizeAnimatedCovers = false
+    @AppStorage("lastFMNowPlayingArtwork") private var lastFMNowPlayingArtwork = false
+    @AppStorage("tiltArtwork") private var tiltArtwork = true
+    @ObservedObject private var power = PowerConditions.shared
     @AppStorage("appAppearance") private var appearance = AppAppearance.system.rawValue
     @AppStorage("menuBarBackgroundOpacity") private var menuBarBackgroundOpacity = 0.95
     @AppStorage("showInDock") private var showInDock = true
@@ -350,6 +353,8 @@ private struct PreferencesView: View {
     @AppStorage("notifyMilestones") private var notifyMilestones = true
     @AppStorage("notifyNewArtists") private var notifyNewArtists = true
     @AppStorage("notifyWeeklyReport") private var notifyWeeklyReport = true
+    @AppStorage("notifyListensRefresh") private var notifyListensRefresh = true
+    @ObservedObject private var listens = YourListens.shared
     @State private var accountProfile: ListenerProfile?
     @State private var showDeleteConfirmation = false
     @State private var accountToRemove: LastFMAccount?
@@ -368,6 +373,7 @@ private struct PreferencesView: View {
             }
         }
         .frame(width: 680, height: 330)
+        .listensScanBanner()
     }
 
     private var generalTab: some View {
@@ -388,6 +394,14 @@ private struct PreferencesView: View {
                     Toggle("Prioritize fetching animated covers", isOn: $prioritizeAnimatedCovers)
                         .padding(.leading, 20)
                 }
+                VStack(alignment: .leading, spacing: 5) {
+                    Toggle("Tilt artwork", isOn: $tiltArtwork)
+                        .disabled(power.isLowPowerMode)
+                    Text(power.isLowPowerMode ? "Unavailable in Low Power Mode." : "Album covers and artist photos on artist, album and song pages turn in 3D toward your pointer.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Toggle("last.fm artwork in Now Playing", isOn: $lastFMNowPlayingArtwork)
+                    .help("Shows the album cover from last.fm instead of the one from Apple Music or your browser. Falls back to that one when last.fm doesn't have a cover.")
                 Picker("Appearance", selection: $appearance) {
                     ForEach(AppAppearance.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
                 }
@@ -417,6 +431,34 @@ private struct PreferencesView: View {
                 }
                 .onChange(of: notifyMilestones || notifyNewArtists || notifyWeeklyReport) { _, anyOn in
                     if anyOn { Task { await Notifier.requestAuthorization() } }
+                }
+                Divider()
+                Text("Your listens").font(.headline)
+                VStack(alignment: .leading, spacing: 5) {
+                    let index = listens.index(for: client.username)
+                    HStack {
+                        Button(listens.isScanning ? "Scanning…" : index == nil ? "Scan library" : "Rescan library") {
+                            listens.scan(lastFM: client)
+                        }
+                        .disabled(listens.isScanning || client.username == nil)
+                        if let index {
+                            Text("Last scanned \(index.scannedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("Looks through your last.fm library to count every play that features an artist, like “A & B” or “(feat. B)”, plus albums Apple Music credits to several artists and songs scrobbled with or without “(feat. …)”. Shows up on artist, album and song pages.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Toggle("Refresh reminders", isOn: $notifyListensRefresh)
+                        .onChange(of: notifyListensRefresh) { _, on in
+                            Task {
+                                if on { await Notifier.requestAuthorization() }
+                                await YourListens.scheduleReminder(username: client.username)
+                            }
+                        }
+                    Text("Reminds you to rescan every 2 weeks.").font(.caption).foregroundStyle(.secondary)
                 }
                 Divider()
                 Toggle("Love favorited songs (Apple Music)", isOn: $loveAppleMusicFavorites)

@@ -137,7 +137,10 @@ extension LastFMClient {
                 let seconds = Self.count(track["duration"]).flatMap { $0 > 0 ? TimeInterval($0) : nil }
                 return AlbumTrack(rank: rank, name: title, url: url, duration: seconds)
             }
-            let images = ArtworkCandidates.urls(row["image"])
+            var images = ArtworkCandidates.urls(row["image"])
+            if let preferred = preferredCover(artist: albumArtist, album: row["name"] as? String ?? name) {
+                images.insert(preferred, at: 0)
+            }
             return MusicPageInfo(
                 name: row["name"] as? String ?? name, artist: albumArtist,
                 url: MusicLink.parse(row).first?.url,
@@ -156,7 +159,8 @@ extension LastFMClient {
             var album: MusicLink?
             if let albumRow = row["album"] as? [String: Any], let title = albumRow["title"] as? String, !title.isEmpty {
                 let albumArtist = albumRow["artist"] as? String ?? trackArtist
-                let images = ArtworkCandidates.urls(albumRow["image"])
+                var images = ArtworkCandidates.urls(albumRow["image"])
+                if let preferred = preferredCover(artist: albumArtist, album: title) { images.insert(preferred, at: 0) }
                 let url = MusicLink.parse(["name": title, "url": albumRow["url"] ?? ""]).first?.url
                     ?? MusicItem.album(artist: albumArtist, name: title).url
                 album = MusicLink(name: title, url: url, imageURL: images.first, imageAlternatives: images)
@@ -439,6 +443,9 @@ struct MusicPageView: View {
     @State private var yourAlbums: [ProfileChartEntry]?
     @State private var related: [ProfileChartEntry]?
     @State private var monthly: [MonthlyCount]?
+    @State private var showingListensInfo = false
+    @State private var creditedScrobbles: [String: Int] = [:]
+    @ObservedObject private var listens = YourListens.shared
 
     private var title: String { info?.name ?? item.name }
     private var artistName: String { info?.artist ?? (isArtist ? title : item.artist) }
@@ -461,6 +468,7 @@ struct MusicPageView: View {
                     hero
                     if let info {
                         statsSection(info)
+                        if client.username != nil, creditedArtists.count > 1 { collaborationSection }
                         if !info.tags.isEmpty {
                             section(isTag ? "Similar tags" : "Tags") { TagChips(tags: info.tags) }
                         }
@@ -486,6 +494,7 @@ struct MusicPageView: View {
         .task { await loadInfo() }
         .task { await loadRelated() }
         .task(id: info?.userScrobbles) { await loadYours() }
+        .task(id: "\(creditedArtists)|\(listens.index(for: client.username) == nil)") { await loadCreditedScrobbles() }
         .task(id: "\(info?.name ?? "")|\(tagArtists?.count ?? -1)") {
             guard let info else { return }
             if isTag {
@@ -528,8 +537,7 @@ struct MusicPageView: View {
                     .frame(width: 260, height: 260)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.15), radius: 12, y: 6)
+            .tiltingArtwork(cornerRadius: 12)
             .frame(maxWidth: .infinity)
         }
     }
@@ -565,10 +573,133 @@ struct MusicPageView: View {
             Divider()
             stat("Your scrobbles", value: info.userScrobbles ?? (client.username == nil || isTag ? nil : 0))
                 .help(isTag ? "All-time plays of popular \(info.name) artists you listen to" : "")
+            if showsListens {
+                Divider()
+                listensStat(info)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 12)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var showsListens: Bool {
+        switch item {
+        case .artist: client.username != nil && creditedArtists.count < 2
+        case .album, .track: client.username != nil
+        default: false
+        }
+    }
+
+    private var creditedArtists: [String] {
+        guard isArtist else { return [] }
+        let preserved = UserDefaults.standard.string(forKey: "preservedArtistNames") ?? LastFMClient.defaultPreservedArtistNames
+        return Array(LastFMClient.creditedArtists(in: title, preservedArtistNames: preserved).prefix(9))
+    }
+
+    @ViewBuilder
+    private var collaborationSection: some View {
+        let index = listens.index(for: client.username)
+        section(index == nil ? "Your scrobbles by artist" : "Your listens by artist") {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(creditedArtists, id: \.self) { artist in
+                    Link(destination: MusicItem.artist(artist).url) {
+                        HStack(spacing: 10) {
+                            ArtistPortrait(name: artist, size: 40).clipShape(Circle())
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(artist).font(.callout.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                Text(creditedCount(artist, index))
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(6)
+                        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(index.map { "Every scrobble that credits \(artist), from your library as of \($0.scannedAt.formatted(date: .abbreviated, time: .omitted))" }
+                          ?? "Scan your library in scrap's settings to see listens, which include collaborations and features")
+                }
+            }
+        }
+    }
+
+    private func creditedCount(_ artist: String, _ index: ListensIndex?) -> String {
+        if let index { return "\(index.listens(forArtist: artist).formatted()) listens" }
+        guard let plays = creditedScrobbles[artist] else { return "…" }
+        return plays < 0 ? "—" : "\(plays.formatted()) scrobbles"
+    }
+
+    private func loadCreditedScrobbles() async {
+        let artists = creditedArtists
+        guard client.username != nil, artists.count > 1, listens.index(for: client.username) == nil else { return }
+        for artist in artists where creditedScrobbles[artist] == nil {
+            let plays = try? await client.musicPageInfo(.artist(artist)).userScrobbles
+            guard !Task.isCancelled else { return }
+            creditedScrobbles[artist] = plays ?? -1
+        }
+    }
+
+    private func listensCount(_ index: ListensIndex, _ info: MusicPageInfo) -> Int? {
+        switch item {
+        case .album: index.listens(forAlbum: info.name, by: artistName)
+        case .track: index.listens(forTrack: info.name, by: artistName)
+        default: index.listens(forArtist: title)
+        }
+    }
+
+    @ViewBuilder
+    private func listensStat(_ info: MusicPageInfo) -> some View {
+        let index = listens.index(for: client.username)
+        VStack(spacing: 2) {
+            Text(index.flatMap { listensCount($0, info) }?.formatted() ?? "—").font(.title3.bold()).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.5)
+            HStack(spacing: 3) {
+                Text("Your listens").lineLimit(1)
+                if index != nil {
+                    Button { showingListensInfo = true } label: {
+                        Image(systemName: "info.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("About Your listens")
+                    .popover(isPresented: $showingListensInfo, arrowEdge: .bottom) {
+                        listensInfo(index)
+                    }
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .help(index == nil ? "Scan your library in scrap's settings to see this" : "")
+    }
+
+    private func listensInfo(_ index: ListensIndex?) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Your listens").font(.headline)
+            if case .track = item {
+                let primary = LastFMClient.primaryArtist(in: artistName)
+                let base = LastFMClient.removingFeaturedArtists(from: title)
+                Text("Every scrobble of “\(base)” by \(primary), with or without featured artists in the title. Apple Music sends “\(base) (feat. …)” while Spotify often sends just “\(base)”, and last.fm keeps them apart.")
+                if index?.tracks == nil {
+                    Text("Your last scan is from before songs were counted. Rescan in settings to see this.")
+                        .foregroundStyle(.secondary)
+                }
+            } else if case .album = item {
+                let primary = LastFMClient.primaryArtist(in: artistName)
+                Text("Every scrobble from an album called “\(title)” that credits \(primary), including versions like “\(title)” by \(primary) & others, the way Apple Music lists collaborations.")
+            } else {
+                Text("Every scrobble that credits \(title): their own songs, collaborations like “\(title) & …”, and features like “(feat. \(title))” in the title.")
+            }
+            if let index {
+                Text("Based on your last.fm library as of \(index.scannedAt.formatted(date: .abbreviated, time: .omitted)). Rescan in settings to update it.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .padding()
+        .frame(width: 300, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func stat(_ label: String, value: Int?) -> some View {

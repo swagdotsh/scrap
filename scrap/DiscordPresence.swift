@@ -80,6 +80,7 @@ enum DiscordKey {
     static let statusSource = "discordStatusSource"
     static let showCover = "discordShowCover"
     static let coverSource = "discordCoverSource"
+    static let usePreferredCovers = "discordUsePreferredCovers"
     static let uploadedCovers = "discordUploadedCovers"
     static let showTimestamps = "discordShowTimestamps"
     static let linkNames = "discordLinkNames"
@@ -108,6 +109,7 @@ struct DiscordPresenceSettings: Equatable {
     var statusSource = DiscordStatusSource.state
     var showCover = true
     var coverSource = DiscordCoverSource.lastFM
+    var usePreferredCovers = true
     var showTimestamps = true
     var linkNames = true
     var useScrobbleCleanup = true
@@ -138,6 +140,7 @@ struct DiscordPresenceSettings: Equatable {
         settings.statusSource = DiscordStatusSource(rawValue: string(DiscordKey.statusSource) ?? "") ?? .state
         settings.showCover = bool(DiscordKey.showCover, true)
         settings.coverSource = DiscordCoverSource(rawValue: string(DiscordKey.coverSource) ?? "") ?? .lastFM
+        settings.usePreferredCovers = bool(DiscordKey.usePreferredCovers, true)
         settings.showTimestamps = bool(DiscordKey.showTimestamps, true)
         settings.linkNames = bool(DiscordKey.linkNames, true)
         settings.useScrobbleCleanup = bool(DiscordKey.useScrobbleCleanup, true)
@@ -402,9 +405,10 @@ final class DiscordPresence: ObservableObject {
     }
 
     private func settingsChanged() {
-        let previousCoverSource = settings.coverSource
+        let previous = settings
         settings = DiscordPresenceSettings.load(for: currentSource)
-        if settings.coverSource != previousCoverSource, let raw = currentRawTrack, let key = trackKey {
+        if settings.coverSource != previous.coverSource || settings.usePreferredCovers != previous.usePreferredCovers,
+           let raw = currentRawTrack, let key = trackKey {
             info?.coverURL = coverCache[coverKey(raw, key: key)]
             startLookups(for: raw, source: currentSource, trackID: currentTrackID, key: key)
         }
@@ -561,8 +565,9 @@ final class DiscordPresence: ObservableObject {
     }
 
     private func coverKey(_ track: PlayingTrack, key: String) -> String {
-        if settings.coverSource == .musicApp { return "app\u{1F}" + key }
-        return track.album.isEmpty ? "track\u{1F}" + key : Self.albumKey(track)
+        let prefix = settings.usePreferredCovers ? "" : "default\u{1F}"
+        if settings.coverSource == .musicApp { return prefix + "app\u{1F}" + key }
+        return prefix + (track.album.isEmpty ? "track\u{1F}" + key : Self.albumKey(track))
     }
 
     private func musicAppCoverURL(source: PlaybackService?, trackID: String?) async -> URL? {
@@ -646,6 +651,11 @@ final class DiscordPresence: ObservableObject {
 
     private func coverURL(for track: PlayingTrack) async -> URL? {
         var candidates = await coverCandidates(artist: track.artist, track: track)
+        if settings.usePreferredCovers, !track.album.isEmpty,
+           let preferred = client.preferredCover(artist: track.artist, album: track.album)
+            ?? Self.leadArtist(of: track.artist).flatMap({ client.preferredCover(artist: $0, album: track.album) }) {
+            candidates = [preferred] + candidates.filter { $0 != preferred }
+        }
         if candidates.isEmpty, !Task.isCancelled,
            let lead = Self.leadArtist(of: track.artist) {
             candidates = await coverCandidates(artist: lead, track: track)

@@ -1,12 +1,14 @@
 import Foundation
 
 enum ChartPeriod: String, CaseIterable, Identifiable {
-    case day = "24hour", week = "7day", month = "1month", sixMonths = "6month", thisYear, year = "12month", overall
+    case day = "24hour", thisWeek, week = "7day", thisMonth, month = "1month", sixMonths = "6month", thisYear, year = "12month", overall
     var id: String { rawValue }
     var title: String {
         switch self {
         case .day: "Last 24 hours"
+        case .thisWeek: "This week"
         case .week: "Last 7 days"
+        case .thisMonth: "This month"
         case .month: "Last 30 days"
         case .sixMonths: "Last 6 months"
         case .thisYear: String(Calendar.current.component(.year, from: Date()))
@@ -18,6 +20,10 @@ enum ChartPeriod: String, CaseIterable, Identifiable {
     var customRangeStart: Date? {
         switch self {
         case .day: Date().addingTimeInterval(-24 * 3600)
+        // Calendar.autoupdatingCurrent follows the Mac's region and its First day of week
+        // setting, so "This week" starts on Sunday or Monday like the rest of macOS.
+        case .thisWeek: Calendar.autoupdatingCurrent.dateInterval(of: .weekOfYear, for: Date())?.start
+        case .thisMonth: Calendar.autoupdatingCurrent.dateInterval(of: .month, for: Date())?.start
         case .thisYear: Calendar.current.dateInterval(of: .year, for: Date())?.start
         default: nil
         }
@@ -128,14 +134,20 @@ extension LastFMClient {
         if let cached = TrackArtworkCache.urls[key] { return cached }
         guard let json = try? await request(["method": "track.getInfo", "artist": artist, "track": track]) else { return [] }
         let album = (json["track"] as? [String: Any])?["album"] as? [String: Any]
-        let urls = ArtworkCandidates.urls(album?["image"])
+        var urls = ArtworkCandidates.urls(album?["image"])
+        if let title = album?["title"] as? String,
+           let preferred = preferredCover(artist: album?["artist"] as? String ?? artist, album: title) {
+            urls.insert(preferred, at: 0)
+        }
         TrackArtworkCache.urls[key] = urls
         return urls
     }
 
     func albumArtwork(artist: String, album: String) async -> [URL] {
         guard !album.isEmpty else { return [] }
+        let preferred = preferredCover(artist: artist, album: album)
         let key = artist.lowercased() + "\n" + album.lowercased()
+        if let preferred { return [preferred] + (AlbumArtworkCache.urls[key] ?? []) }
         if let cached = AlbumArtworkCache.urls[key] { return cached }
         guard let json = try? await request(["method": "album.getInfo", "artist": artist, "album": album]) else { return [] }
         let urls = ArtworkCandidates.urls((json["album"] as? [String: Any])?["image"])

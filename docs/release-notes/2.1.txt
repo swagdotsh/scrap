@@ -1,0 +1,30 @@
+## Your listens
+- Artist, album and track pages have a new **Your listens** stat: every scrobble that credits the artist, including collaborations (like _Yeat & Don Toliver_) and features (like "(feat. Yeat)"). Albums count every version with the same name that credits the main artist, and tracks count with or without "(feat. …)" in the title.
+- Scan your library once in **Settings > General > Your listens**. A capsule at the top of the window shows the scan's progress, and an ⓘ next to **Your listens** explains each page's count. scrap can remind you to rescan two weeks after each scan.
+- Collaboration pages (like _Yeat & Don Toliver_) show **Your listens by artist**: a tile for each credited artist with their own listens, which opens their page. Before a scan, the tiles show each artist's scrobbles.
+
+## Preferred covers for last.fm Pro
+- If you're a last.fm Pro member, scrap uses the album covers you picked on last.fm in Now Playing, on album and track pages, and in your profile charts.
+- Discord Rich Presence uses them too. Turn this off with **Use your preferred covers (last.fm Pro)** under **Show the album cover** in **Settings > Discord**.
+
+## Profile
+- New chart periods: **This week** and **This month**. This week starts on your Mac's first day of the week.
+- For **This week**, **This month** and **This year**, a card shows your scrobbles so far and whether you're averaging more or fewer scrobbles per day than in the previous period.
+- last.fm Pro members get a **last.fm pro** badge next to their name.
+- **last.fm and You** now explains that it covers everything since you made your last.fm account.
+
+## Pages
+- The big cover or artist photo on artist, album, track and tag pages tilts toward the pointer. Turn it off in **Settings > General > Tilt artwork**. It's off in Low Power Mode and with Reduce Motion.
+
+## Now Playing
+- New **last.fm artwork in Now Playing** option in **Settings > General**: uses last.fm's cover instead of the one from Apple Music or the browser.
+- Remote plays now say "Playing from another scrobbler, according to last.fm".
+
+## Friends
+- Friends who are listening now show a small animated waveform next to "Now playing".
+
+## Scrobbling
+- When last.fm ignores a scrobble, scrap says why: the artist or track is ignored, the time is too old or too new, or you reached the daily limit.
+- A single "invalid session key" error from last.fm no longer signs you out. scrap goes offline and keeps your scrobbles queued instead.
+
+**Full Changelog**: https://github.com/swagdotsh/scrap/compare/v2.0...v2.1

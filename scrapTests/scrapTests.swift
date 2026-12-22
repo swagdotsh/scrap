@@ -456,4 +456,15 @@ struct scrapTests {
         #expect(shapes == [[1], [1, 1], [1, 2], [2, 2], [1, 2, 2], [2, 2, 2], [2, 2, 3], [2, 3, 3], [3, 3, 3]])
         #expect(ArtistPortrait.columns(of: Array(1...5)).flatMap { $0 } == Array(1...5))
     }
+
+    @Test func discordUsesPreferredCoversByDefault() throws {
+        let defaults = try #require(UserDefaults(suiteName: "scrapTests.discordPreferredCovers"))
+        defaults.removePersistentDomain(forName: "scrapTests.discordPreferredCovers")
+        #expect(DiscordPresenceSettings().usePreferredCovers)
+        defaults.set(true, forKey: DiscordKey.showCover)
+        #expect(DiscordPresenceSettings.load(defaults).usePreferredCovers)
+        defaults.set(false, forKey: DiscordKey.usePreferredCovers)
+        #expect(!DiscordPresenceSettings.load(defaults).usePreferredCovers)
+        defaults.removePersistentDomain(forName: "scrapTests.discordPreferredCovers")
+    }
 }
