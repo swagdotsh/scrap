@@ -13,8 +13,16 @@ struct ListeningDetails {
     func summary(for track: PlayingTrack) -> String {
         guard let artistCount, let trackCount else { return "Listening history unavailable." }
         if artistCount == 0 { return "You've never scrobbled \(track.artist) before." }
-        if trackCount == 0 { return "You've scrobbled \(track.artist) \(artistCount) times, but not this track." }
-        return "You've scrobbled \(track.artist) \(artistCount) times and \(track.title) \(trackCount) times."
+        if trackCount == 0 { return "You've scrobbled \(track.artist) \(Self.times(artistCount)), but not this track." }
+        return "You've scrobbled \(track.artist) \(Self.times(artistCount)) and \(track.title) \(Self.times(trackCount))."
+    }
+
+    static func times(_ count: Int) -> String {
+        switch count {
+        case 1: "once"
+        case 2: "twice"
+        default: "\(count) times"
+        }
     }
 }
 
