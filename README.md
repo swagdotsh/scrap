@@ -1,9 +1,6 @@
 <div align="center">
   
-<img width="792" height="494" alt="image" src="https://github.com/user-attachments/assets/d5e2f4dd-c8be-498a-96d3-5c573bc731b9" />
-
-
-
+<img width="792" height="494" alt="image" src="https://github.com/user-attachments/assets/8b9bfab0-ce70-4640-9d58-591ec1010fd7" />
 
 # scrap
 
